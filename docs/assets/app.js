@@ -297,6 +297,7 @@
       case 'topic-factfiction':   renderTopicFactFiction(content); break;
       case 'topic-lifespan':      renderTopicLifespan(content); break;
       case 'topic-overview':      renderTopicOverview(content); break;
+      case 'topic-factiontimeline': renderTopicFactionTimeline(content); break;
       case 'topic-officerank':    renderTopicOfficerank(content); break;
       case 'topic-couplet':       renderTopicCouplet(content); break;
       case 'topic-fingerprint':   renderTopicFingerprint(content); break;
@@ -5837,7 +5838,7 @@
       return evs.slice(0, 20);
     }
 
-    return { rows, idToRow, aliasToRow, FACTION_COLOR, FACTION_LABEL, factionIds, PRED_CN, yearToChapter, personRelList, personQuotes, personEvents };
+    return { rows, idToRow, aliasToRow, FACTION_COLOR, FACTION_LABEL, factionIds, PRED_CN, YEAR_NODES, yearToChapter, personRelList, personQuotes, personEvents };
   }
 
   // 记忆化单例（总览页/时间轴等多页签共享同一份构建结果）
@@ -6015,6 +6016,167 @@
     const row = C.aliasToRow.get(name);
     if(row) openPersonCard(row, C);
   };
+
+  /* ======================== 任务7·势力消长时间轴动画 ========================
+   * 口径（页面同步声明）：
+   *  1) 采样节点仅取书中有明确纪年的 41 个年份（YEAR_NODES，184–280），不逐年补造中间年份；
+   *  2) 折线用阶梯线（step:'end'）——节点之间无数据，按上一节点值延续，不虚构斜率；
+   *  3) 指标=该年（对应回目）仍活跃的「收录人物数」，依据登场回/退场回统计（无者以生卒年折算回目），
+   *     为人物层面的代理指标，非逐年兵力实数（原著并无逐年兵力记载）。
+   */
+  function renderTopicFactionTimeline(el){
+    const C = getLifespanCtx();
+    const { rows, FACTION_COLOR, FACTION_LABEL, YEAR_NODES, yearToChapter } = C;
+    if(typeof echarts === 'undefined'){ el.innerHTML = '<p class="p3 text-gray-500">ECharts 未加载。</p>'; return; }
+    const TOPE = (typeof SANGUO_TOPICS !== 'undefined') ? SANGUO_TOPICS : {};
+    const events = TOPE.events || [];
+
+    // 主线（三国+晋，粗线）与其他势力（细线半透明）
+    const MAIN = ['f-shu','f-wei','f-wu','f-jin'];
+    const OTHERS = ['f-dong','f-yuan','f-yuan2','f-lv','f-liu','f-zhang','f-liang','f-huang'];
+    const SHOW = MAIN.concat(OTHERS);
+
+    const years = YEAR_NODES.map(n=> n[0]);
+    const chapOf = {}; YEAR_NODES.forEach(([y,c])=> chapOf[y]=c);
+
+    // 活跃人数矩阵：facId -> 每个节点年份的活跃收录人物数
+    const matrix = {};
+    SHOW.forEach(f=> matrix[f] = years.map(()=>0));
+    rows.forEach(r=>{
+      if(SHOW.indexOf(r.faction) < 0) return;
+      const lo = r.debutCh!=null ? r.debutCh : (r.birth ? yearToChapter(r.birth) : null);
+      if(lo==null) return;
+      const hi = r.exitCh!=null ? r.exitCh : (r.death ? yearToChapter(r.death) : 999);
+      const hi2 = (hi==null ? 999 : hi);
+      years.forEach((y,i)=>{
+        const ch = chapOf[y];
+        if(ch>=lo && ch<=hi2) matrix[r.faction][i]++;
+      });
+    });
+
+    // 事件按「(上一节点年份, 本节点年份]」分段，保证每个节点面板都有该区间内的纪事
+    function eventsForIdx(idx){
+      const y = years[idx], prev = idx>0 ? years[idx-1] : -Infinity;
+      return events.filter(e=>{
+        const ey = parseInt(e.year,10);
+        return !isNaN(ey) && ey>prev && ey<=y;
+      }).sort((a,b)=> a.chapter - b.chapter);
+    }
+
+    const escHtml = s=> String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+    el.innerHTML = `
+      <h3 class="sub-h mb-2">势力消长 · 时间轴动画</h3>
+      <div class="ft-caveat">
+        <b>数据口径</b>
+        <ul>
+          <li><b>采样节点</b>：仅取书中有明确纪年的 41 个年份节点（184–280），取自「年份→回目」对照表；<b>不逐年补造中间年份</b>，动画按这些真实节点逐帧推进。</li>
+          <li><b>连线方式</b>：折线为<b>阶梯线</b>——相邻节点之间无逐年数据，按上一节点值延续，不虚构变化斜率。</li>
+          <li><b>指标</b>：各阵营「该年（对应回目）仍活跃的<b>收录人物数</b>」，依人物登场回/退场回统计（缺者以生卒年折算回目）。此为<b>人物层面的代理指标，非兵力实数</b>——原著并无逐年兵力记载。</li>
+          <li><b>局限</b>：末尾 265 / 271 / 280 年同属第 120 回，数值相同，反映三国归晋后人物凋零，非政权存亡的逐年实录。</li>
+        </ul>
+      </div>
+      <div id="ft-chart" class="ft-chart"></div>
+      <div id="ft-events" class="ft-events"></div>
+    `;
+
+    const chartEl = el.querySelector('#ft-chart');
+    const evEl = el.querySelector('#ft-events');
+    const chart = echarts.init(chartEl);
+    window.addEventListener('resize', ()=> chart.resize());
+
+    const seriesBase = SHOW.map(f=>({
+      name: FACTION_LABEL[f],
+      type: 'line',
+      step: 'end',
+      symbol: 'circle',
+      symbolSize: MAIN.indexOf(f)>=0 ? 5 : 3,
+      connectNulls: false,
+      lineStyle: { width: MAIN.indexOf(f)>=0 ? 2.6 : 1.2, opacity: MAIN.indexOf(f)>=0 ? 1 : 0.5 },
+      itemStyle: { color: FACTION_COLOR[f] || '#94a3b8' },
+      emphasis: { focus: 'series' },
+      data: []
+    }));
+
+    const optionBase = {
+      color: SHOW.map(f=> FACTION_COLOR[f] || '#94a3b8'),
+      title: { text: '各阵营活跃收录人物数', left: 'center', top: 0, textStyle: { fontSize: 13, color: '#5a4a2e' } },
+      grid: { left: 46, right: 26, top: 56, bottom: 78 },
+      legend: { type: 'scroll', top: 24, data: SHOW.map(f=>FACTION_LABEL[f]), textStyle:{ fontSize: 11 } },
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      xAxis: {
+        type: 'category',
+        data: years.map(String),
+        name: '年份',
+        nameTextStyle: { fontSize: 11, color: '#9a8a6a' },
+        axisLabel: { rotate: 45, fontSize: 10, color: '#9a8a6a' },
+        axisLine: { lineStyle: { color: '#d8c9a8' } }
+      },
+      yAxis: {
+        type: 'value',
+        name: '活跃人数',
+        minInterval: 1,
+        nameTextStyle: { fontSize: 11, color: '#9a8a6a' },
+        axisLabel: { fontSize: 10, color: '#9a8a6a' },
+        splitLine: { lineStyle: { color: '#efe6d4' } }
+      },
+      timeline: {
+        axisType: 'category',
+        data: years.map(String),
+        autoPlay: false,
+        playInterval: 900,
+        currentIndex: 0,
+        bottom: 10,
+        left: 56,
+        right: 56,
+        height: 34,
+        label: { fontSize: 10, color: '#8b6914' },
+        lineStyle: { color: '#c9b896' },
+        checkpointStyle: { color: '#8b0000', borderColor: '#f5ead6' },
+        controlStyle: { color: '#8b6914', borderColor: '#8b6914' }
+      },
+      series: JSON.parse(JSON.stringify(seriesBase))
+    };
+
+    const optionFrames = years.map((y, idx)=>({
+      series: SHOW.map((f, si)=>({
+        name: FACTION_LABEL[f],
+        data: years.map((_, i)=> i<=idx ? matrix[f][i] : null)
+      }))
+    }));
+
+    chart.setOption({
+      baseOption: optionBase,
+      options: optionFrames
+    });
+
+    function chapterTitle(ch){
+      const c = (data.chapters||[]).find(x=> x.id===ch);
+      return c ? c.title : '';
+    }
+
+    function renderEvents(idx){
+      const y = years[idx], ch = chapOf[y];
+      const evs = eventsForIdx(idx);
+      const prev = idx>0 ? years[idx-1] : null;
+      const span = prev!=null ? (prev+1===y ? `${y} 年` : `${prev+1}–${y} 年`) : `${y} 年`;
+      evEl.innerHTML = `
+        <div class="ft-ev-head">
+          <span class="ft-ev-year">${y} 年</span>
+          <span class="ft-ev-ch">第 ${ch} 回${prev!=null?` · 纪事区间 ${span}`:''}</span>
+        </div>
+        ${evs.length ? `<div class="ft-ev-list">${evs.map(e=>
+          `<div class="ft-ev"><span class="ft-ev-name">${escHtml(simpleT2S(e.name))}${e.virtual?'<i class="ft-ev-v">虚</i>':''}</span>
+            <span class="ft-ev-desc">${escHtml(simpleT2S(e.desc||''))}</span></div>`
+        ).join('')}</div>` : `<div class="ft-ev-empty">第 ${ch} 回「${escHtml(simpleT2S(chapterTitle(ch)))}」——该节点区间（${span}）无单独纪事条目，此回目为书中对应回次。</div>`}
+      `;
+    }
+    renderEvents(0);
+    chart.on('timelinechanged', p=> renderEvents(p.currentIndex));
+
+    // 调试钩子
+    window.__ftGoto = i=>{ chart.dispatchAction({ type:'timelineChange', currentIndex: i }); };
+  }
 
   function renderTopicLifespan(el){
     const SD = data;
