@@ -5453,27 +5453,28 @@
   /* ======== B7 人物登场退场生死谱 Life Span Spectrum ======== */
   function renderTopicLifespan(el){
     const SD = data;
+    const TOPICS = (typeof SANGUO_TOPICS !== 'undefined') ? SANGUO_TOPICS : {};
     if(!SD || !SD.chapters){ el.innerHTML = '<p class="p3 text-gray-500">sanguo-data.js 未加载。</p>'; return; }
-    const chapters = SD.chapters || [];
-    const persons  = SD.persons  || [];
 
-    // Top-30 高频人物
-    const TOP_N = 30;
-    const topP = persons.slice().sort((a,b)=>b.mentionCount - a.mentionCount).slice(0, TOP_N - 0);
-    const pName2Idx = new Map();
-    topP.forEach((p,i)=> pName2Idx.set(p.name, i));
-
-    // 势力配色（双覆盖繁体/简体）
-    const factionColor = {
-      '蜀汉':'#22c55e', '蜀漢':'#22c55e', '曹魏':'#ef4444', '东吴':'#3b82f6', '東吳':'#3b82f6',
-      '群雄':'#f59e0b', '汉室':'#a855f7', '漢室':'#a855f7', '其他':'#64748b'
+    // ===== 势力配置 =====
+    const FACTION_MAP = { // 227 人 faction 字符串 → 12 势力 id
+      '蜀汉':'f-shu','蜀漢':'f-shu','蜀汉→魏':'f-shu','蜀汉→吴':'f-shu','蜀汉宦官':'f-shu',
+      '曹魏':'f-wei','曹魏→晋':'f-wei','曹操集团':'f-wei','并州':'f-dong',
+      '东吴':'f-wu','東吳':'f-wu','东吴势力':'f-wu','东吴→蜀汉':'f-wu',
+      '群雄':'other','汉室':'other','漢室':'other','东汉外戚':'other','东汉忠臣':'other','东汉官吏':'other',
+      '黄巾':'f-huang','西晋':'f-jin',
+      '名士':'other','方士':'other','隐士':'other',
+      '董卓集团':'f-dong','李傕郭汜集团':'f-dong','李傕郭汜':'f-dong',
+      '吕布集团':'f-lv','荆州刘表':'f-liu','刘表集团':'f-liu',
+      '益州刘璋':'f-zhang','刘璋集团':'f-zhang','公孙度集团':'other',
+      '袁绍集团':'f-yuan','袁术集团':'f-yuan2','张济集团→曹操':'other','南蛮':'other'
     };
-    function factionOf(pname){
-      const p = persons.find(x=>x.name===pname);
-      return (p && p.faction) || '其他';
-    }
+    const FACTION_COLOR = {};
+    const FACTION_LABEL = {};
+    (TOPICS.factions || []).forEach(f=>{ FACTION_COLOR[f.id] = f.color; FACTION_LABEL[f.id] = f.name; });
+    FACTION_COLOR['other'] = '#94a3b8'; FACTION_LABEL['other'] = '其他/独立';
 
-    // 历史节点年份 → 回目 近似映射（线性插值）
+    // ===== 历史年份 → 回目映射 =====
     const YEAR_NODES = [
       [184,1],[189,3],[190,5],[192,8],[194,12],[196,14],[198,16],[199,19],[200,30],
       [206,33],[207,35],[208,44],[209,50],[210,56],[212,60],[214,66],[217,68],[219,73],
@@ -5488,97 +5489,251 @@
       if(y >= YEAR_NODES[YEAR_NODES.length-1][0]) return YEAR_NODES[YEAR_NODES.length-1][1];
       for(let i=0;i<YEAR_NODES.length-1;i++){
         const [y1,c1]=YEAR_NODES[i], [y2,c2]=YEAR_NODES[i+1];
-        if(y>=y1 && y<=y2){
-          return Math.round(c1 + (c2-c1)*(y-y1)/(y2-y1));
-        }
+        if(y>=y1 && y<=y2) return Math.round(c1 + (c2-c1)*(y-y1)/(y2-y1));
       }
       return null;
     }
 
-    // 每人物的登场回 / 退场回（死亡回）
-    const rows = topP.map((p,i)=>{
-      const firstAppear = []; const lastAppear = [];
-      chapters.forEach((ch,ci)=>{
-        if((ch.keyPersons||[]).includes(p.name)){ firstAppear.push(ci); lastAppear.push(ci); }
-      });
-      const debutCh = firstAppear.length ? firstAppear[0] : null;   // 0-based
-      const lastCh  = lastAppear.length ? lastAppear[lastAppear.length-1] : null;
-      const deathCh = yearToChapter(p.death);
-      let exitCh;
-      if(deathCh){ exitCh = deathCh-1; }                 // 死亡年映射回目
-      else if(lastCh!==null){ exitCh = lastCh; }          // 最后出现
-      else if(debutCh!==null){ exitCh = Math.min(119, debutCh+40); } // 近似活跃期
-      else exitCh = null;
-      return { p, debutCh, exitCh, deathCh };
-    });
+    // ===== 合并数据源：227 人（via linked）+ ext 新人 =====
+    const EP = window.SANGUO_PERSONS_EXT;
+    const linked = (EP && EP.linked) || [];
+    const extPersons = (EP && EP.persons) || [];
+    const p227Map = new Map();
+    (SD.persons || []).forEach(p=> p227Map.set(p.name, p));
 
-    // 热力矩阵：人物 × 回，值=1 若该回 keyPersons 含该人物
-    const heat = [];
-    chapters.forEach((ch,ci)=>{
-      const kps = ch.keyPersons || [];
-      kps.forEach(name=>{
-        const pi = pName2Idx.get(name);
-        if(pi!==undefined) heat.push([ci, pi, 1]);
+    let rows = [];
+    linked.forEach(l=>{
+      const p = p227Map.get(l.name);
+      if(!p) return;
+      const birth = parseInt(p.birth), death = parseInt(p.death);
+      const factionStr = p.faction || '其他';
+      let factionId = FACTION_MAP[factionStr] || 'other';
+      rows.push({
+        src:'227', id:l.refId, name:p.name, style:(p.style&&p.style!=='?')?p.style:null,
+        faction:factionId, factionLabel: FACTION_LABEL[factionId] || factionStr,
+        birth:isNaN(birth)?null:birth, death:isNaN(death)?null:death, deathSrc:p.death?'史载':null,
+        debutCh:l.debutCh, exitCh:l.exitCh, mentionCount:l.mentionCount,
+        tier:'core', kind:null, _filterMatch:true,
       });
     });
+    extPersons.forEach(p=>{
+      const birth = parseInt(p.birth), death = parseInt(p.death);
+      rows.push({
+        src:'ext', id:p.id, name:p.name, style:p.style||null,
+        faction:p.faction||'other', factionLabel: FACTION_LABEL[p.faction] || '其他',
+        birth:isNaN(birth)?null:birth, death:isNaN(death)?null:death, deathSrc:p.deathSrc||null,
+        debutCh:p.debutCh, exitCh:p.exitCh, mentionCount:p.mentionCount||0,
+        tier:p.tier||'core', kind:p.kind, _filterMatch:true,
+      });
+    });
 
-    // 统计
-    const withDebut = rows.filter(r=>r.debutCh!==null);
-    const avgDebut = withDebut.length ? withDebut.reduce((a,r)=>a+r.debutCh,0)/withDebut.length + 1 : 0; // +1 转 1-based
-    const active = rows.filter(r=>r.debutCh!==null && r.exitCh!==null)
-                        .map(r=>({r, span:r.exitCh-r.debutCh}))
-                        .sort((a,b)=>b.span-a.span).slice(0,3);
-
-    const yLabels = topP.map(p=> p.name + ' (' + factionOf(p.name) + ')');
-    const xLabels = new Array(chapters.length).fill(0).map((_,i)=> (i+1)%20===0 || i===0 ? (i+1) : '');
+    // ===== UI：筛选 chips + 排序 + 搜索 + 视图切换 =====
+    const factionIds = Array.from(new Set(rows.map(r=>r.faction))).sort((a,b)=> a==='other'?1:(b==='other'?-1:a.localeCompare(b)));
+    const ALLOWED = 60; // 默认渲染上限，超过时 dataZoom 控制
 
     el.innerHTML = `
-      <h3 class="sub-h mb-2">人物登场退场生死谱 · Life Span Spectrum</h3>
+      <h3 class="sub-h mb-2">人物生死谱 · Life Span Spectrum</h3>
       <p class="text-sm text-gray-600 mb-2">
-        Top-${TOP_N} 高频人物（纵） × 120 回（横）：每格 = 该人物在该回为关键人物（<b>1</b>）/ 否（<b>0</b>）。
-        竖虚线 = 据史载卒年映射的「死亡回」。
+        共 <b>${rows.length}</b> 人（核心层 ${rows.filter(r=>r.tier==='core').length} · 长尾层 ${rows.filter(r=>r.tier==='longtail').length}）；
+        纵轴=人物，横轴=第 1–120 回；色带=活跃期（从登场回至末提及回），末端三角=史载卒年映射回。
+        坐骑、仙道、方士、隐士、宦官群体已排除（只收有名有姓的人物）。
       </p>
-      <div class="mb-2 text-xs text-gray-500">
-        Top-${TOP_N} 人物平均登场回 <b>${avgDebut.toFixed(1)}</b>；
-        最长活跃：
-        ${active.map(a=>`<b>${a.r.p.name}</b>（第${a.r.debutCh+1}–${a.r.exitCh+1}回，${a.span}回）`).join(' · ')}
+      <div class="flex flex-wrap gap-2 items-center mb-2">
+        <span class="text-xs text-gray-500">阵营筛选：</span>
+        <button class="ls-chip px-2 py-0.5 text-xs rounded border bg-amber-100 border-amber-300" data-faction="__all">全部</button>
+        ${factionIds.map(fid=>{
+          const cnt = rows.filter(r=>r.faction===fid).length;
+          const col = FACTION_COLOR[fid] || '#94a3b8';
+          return `<button class="ls-chip px-2 py-0.5 text-xs rounded border" data-faction="${fid}" style="border-color:${col};background:${col}22;">${FACTION_LABEL[fid]} <span class="text-gray-400">(${cnt})</span></button>`;
+        }).join('')}
       </div>
-      <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs mb-2">
-        ${Object.entries(factionColor).filter(([k])=>['蜀汉','曹魏','东吴','群雄','汉室','其他'].includes(k)).map(([k,v])=>`<span><span style="display:inline-block;width:10px;height:10px;background:${v};margin-right:4px;border-radius:2px"></span>${k}</span>`).join('')}
+      <div class="flex flex-wrap gap-2 items-center mb-2">
+        <span class="text-xs text-gray-500">排序：</span>
+        <select id="ls-sort" class="text-xs border rounded px-2 py-0.5">
+          <option value="debut">登场回（早→晚）</option>
+          <option value="exit">退场回（早→晚）</option>
+          <option value="span">活跃跨度（长→短）</option>
+          <option value="mention">提及次数（多→少）</option>
+          <option value="birth">生年（早→晚）</option>
+          <option value="death">卒年（早→晚）</option>
+          <option value="name">姓名（音序）</option>
+        </select>
+        <span class="text-xs text-gray-500 ml-3">搜索：</span>
+        <input id="ls-search" type="text" placeholder="姓名 / 字" class="text-xs border rounded px-2 py-0.5 w-40">
+        <span class="text-xs text-gray-500 ml-3">视图：</span>
+        <button class="ls-vt px-2 py-0.5 text-xs rounded border bg-amber-100 border-amber-300" data-v="life">生命线</button>
+        <button class="ls-vt px-2 py-0.5 text-xs rounded border border-gray-300" data-v="heat">Top-30 热力图</button>
       </div>
-      <div id="lifespan-heat" style="height:${Math.max(360, TOP_N*16)}px"></div>
+      <div id="lifespan-life" style="min-height:480px"></div>
+      <div id="lifespan-heat" style="display:none;min-height:360px"></div>
     `;
 
-    setTimeout(()=>{
-      const c = document.getElementById('lifespan-heat'); if(!c) return;
-      const chart = echarts.init(c);
-      chart.setOption({
-        tooltip:{ formatter: p=>{
-          if(p.data && p.data[0]!==undefined){
-            const chIdx=p.data[0], pIdx=p.data[1];
-            const ch=chapters[chIdx]; const pp=topP[pIdx];
-            return `<b>第 ${ch.id} 回</b> · ${ch.title}<br/><b>${pp.name}</b>（${factionOf(pp.name)}）：${p.data[2]?'关键人物':'未出现'}`;
-          }
-          return '';
-        } },
-        grid:{ left:150, right:40, top:10, bottom:40 },
-        xAxis:{ type:'category', data:xLabels, splitArea:{ show:false }, axisLabel:{ interval:0, fontSize:9 } },
-        yAxis:{ type:'category', data:yLabels, splitArea:{ show:true, interval:0 }, axisLabel:{ fontSize:10 } },
-        visualMap:{ min:0, max:1, calculable:true, orient:'horizontal', left:'center', bottom:0, show:false,
-          inRange:{ color:['#f8fafc', '#334155'] } },
-        series:[{
-          type:'heatmap', data:heat,
-          emphasis:{ itemStyle:{ shadowBlur:8, shadowColor:'rgba(0,0,0,.4)' } },
-          markLine:{ silent:true, symbol:'none', lineStyle:{ color:'#dc2626', type:'dashed', width:1.2 },
-            data: rows.filter(r=>r.deathCh!==null).map(r=> ({
-              xAxis: r.deathCh-1,
-              label:{ show:false },
-              lineStyle:{ color:'#dc2626', width:1.2 }
-            })) }
-        }]
+    // ===== 渲染函数 =====
+    let currentFactions = new Set(factionIds);  // 默认全选
+    let currentSort = 'debut';
+    let currentView = 'life';
+    let chart = null;
+    let heatChart = null;
+
+    function applySort(list){
+      const cmpInt = (a,b)=> (a??999) - (b??999);
+      const cmpDesc = (a,b)=> (b??0) - (a??0);
+      switch(currentSort){
+        case 'debut': return list.slice().sort((a,b)=> cmpInt(a.debutCh, b.debutCh));
+        case 'exit':  return list.slice().sort((a,b)=> cmpInt(a.exitCh, b.exitCh));
+        case 'span':  return list.slice().sort((a,b)=> cmpDesc((a.exitCh??0)-(a.debutCh??0),(b.exitCh??0)-(b.debutCh??0)));
+        case 'mention': return list.slice().sort((a,b)=> cmpDesc(a.mentionCount||0, b.mentionCount||0));
+        case 'birth': return list.slice().sort((a,b)=> cmpInt(a.birth, b.birth));
+        case 'death': return list.slice().sort((a,b)=> cmpInt(a.death, b.death));
+        case 'name': return list.slice().sort((a,b)=> a.name.localeCompare(b.name,'zh-Hans-CN'));
+      }
+      return list;
+    }
+
+    function renderLife(){
+      const keyword = (document.getElementById('ls-search')?.value || '').trim();
+      let visible = rows.filter(r=> currentFactions.has(r.faction));
+      if(keyword){
+        visible = visible.filter(r=> r.name.includes(keyword) || (r.style||'').includes(keyword));
+      }
+      visible = applySort(visible);
+
+      const yLabels = visible.map(r=> {
+        const tag = r.tier==='longtail' ? ' · 尾' : '';
+        return (r.style ? `${r.name}（${r.style}）` : r.name) + tag;
       });
-      window.addEventListener('resize', ()=>chart.resize());
-    }, 120);
+      const barData = visible.map((r,i)=>{
+        const d = r.debutCh ?? 0;
+        const e = r.exitCh ?? r.debutCh ?? 120;
+        return {
+          value: [i, d, Math.max(1, e - d + 1)],   // 起点+长度（xOffset+length）
+          itemStyle: { color: FACTION_COLOR[r.faction] || '#94a3b8' }
+        };
+      });
+      const markPoints = visible.map((r,i)=>{
+        const dc = yearToChapter(r.death);
+        if(!dc) return null;
+        return { coord: [dc-1, i], value:'▲', symbol:'triangle', symbolSize: 10,
+                 itemStyle:{ color:'#dc2626' }, label:{ show:false } };
+      }).filter(Boolean);
+
+      if(!chart){
+        chart = echarts.init(document.getElementById('lifespan-life'));
+        window.addEventListener('resize', ()=>chart.resize());
+      }
+      chart.setOption({
+        tooltip:{
+          trigger:'axis', axisPointer:{ type:'shadow' },
+          formatter: ps=>{
+            const idx = ps && ps[0] ? ps[0].value[0] : null;
+            if(idx==null) return '';
+            const r = visible[idx]; if(!r) return '';
+            const born = r.birth ? `生 ${r.birth}` : '';
+            const died = r.death ? `卒 ${r.death}${r.deathSrc?`（${r.deathSrc}）`:''}` : '卒 不明';
+            const debut = r.debutCh!=null ? `第 ${r.debutCh} 回登场` : '';
+            const exit = r.exitCh!=null ? `第 ${r.exitCh} 回退场` : '';
+            const factionTag = r.factionLabel || '—';
+            return `<b>${r.name}</b>${r.style?`（${r.style}）`:''} <span class="text-gray-400 text-xs">· ${factionTag}${r.tier==='longtail'?' · 长尾':''}</span><br/>
+              ${born} · ${died}<br/>${debut}${debut&&exit?' → ':''}${exit}<br/>提及 ${r.mentionCount} 次${r.kind?` · ${r.kind}`:''}<br/><span class="text-xs text-blue-500">点击跳第 ${r.debutCh||1} 回</span>`;
+          }
+        },
+        grid:{ left:190, right:40, top:10, bottom:60 },
+        xAxis:{ type:'value', min:0, max:120, name:'回', nameLocation:'middle', nameGap:28,
+          axisLabel:{ interval:9, fontSize:10 }, splitLine:{ show:true, lineStyle:{ type:'dashed', color:'#e5e7eb' } }
+        },
+        yAxis:{ type:'category', data: yLabels, inverse:true,
+          axisLabel:{ fontSize:11, interval:0 }, axisTick:{ show:false },
+          splitLine:{ show:true, interval:0, lineStyle:{ color:'#f1f5f9' } }
+        },
+        dataZoom:[
+          { type:'inside', yAxisIndex:0 },
+          { type:'slider', yAxisIndex:0, height:18, bottom:6, start:0, end: Math.min(100, 100*ALLOWED/Math.max(visible.length,ALLOWED)) }
+        ],
+        series:[{
+          type:'bar', stack:'total',
+          data: barData,
+          barWidth: 12,
+          itemStyle:{ borderRadius:[0,3,3,0] },
+          markPoint:{ silent:true, data: markPoints, symbolOffset:[0,0], animation:false }
+        }]
+      }, true);
+      chart.off('click');
+      chart.on('click', ps=>{
+        const idx = ps.value && ps.value[0];
+        if(idx==null) return;
+        const r = visible[idx]; if(!r) return;
+        const ch = r.debutCh || r.exitCh || 1;
+        window.open(`read.html?edition=mao&unit=${ch}`, '_blank');
+      });
+    }
+
+    function renderHeat(){
+      const TOP_N = 30;
+      const topP = (SD.persons || []).slice().sort((a,b)=>(b.mentionCount||0)-(a.mentionCount||0)).slice(0, TOP_N);
+      const chapters = SD.chapters || [];
+      const factionColor = {
+        '蜀汉':'#22c55e','曹魏':'#ef4444','东吴':'#3b82f6','群雄':'#f59e0b','汉室':'#a855f7','其他':'#64748b'
+      };
+      function factionOf(pname){ const p = (SD.persons||[]).find(x=>x.name===pname); return (p&&p.faction)||'其他'; }
+      const pName2Idx = new Map(); topP.forEach((p,i)=>pName2Idx.set(p.name,i));
+      const heat = [];
+      chapters.forEach((ch,ci)=>{ (ch.keyPersons||[]).forEach(name=>{ const pi=pName2Idx.get(name); if(pi!==undefined) heat.push([ci,pi,1]); }); });
+      const rows = topP.map((p,i)=>{
+        const firstAppear=[],lastAppear=[];
+        chapters.forEach((ch,ci)=>{ if((ch.keyPersons||[]).includes(p.name)){ firstAppear.push(ci); lastAppear.push(ci); }});
+        return { p, deathCh: yearToChapter(p.death), firstAppear:lastAppear.length?firstAppear[0]:null, lastCh:lastAppear.length?lastAppear[lastAppear.length-1]:null };
+      });
+      if(!heatChart){ heatChart = echarts.init(document.getElementById('lifespan-heat')); window.addEventListener('resize',()=>heatChart.resize()); }
+      heatChart.setOption({
+        tooltip:{ formatter:p=>{ if(p.data && p.data[0]!==undefined){ const ch=chapters[p.data[0]], pp=topP[p.data[1]]; return `<b>第 ${ch.id} 回</b> · ${ch.title}<br/><b>${pp.name}</b>（${factionOf(pp.name)}）`;} return ''; }},
+        grid:{ left:150, right:40, top:10, bottom:40 },
+        xAxis:{ type:'category', data: new Array(chapters.length).fill(0).map((_,i)=>(i+1)%20===0||i===0?(i+1):''), axisLabel:{ interval:0, fontSize:9 } },
+        yAxis:{ type:'category', data: topP.map(p=>p.name+' ('+factionOf(p.name)+')'), axisLabel:{ fontSize:10 } },
+        visualMap:{ min:0, max:1, show:false, inRange:{ color:['#f8fafc','#334155'] } },
+        series:[{ type:'heatmap', data:heat, emphasis:{ itemStyle:{ shadowBlur:8, shadowColor:'rgba(0,0,0,.4)' } },
+          markLine:{ silent:true, symbol:'none', lineStyle:{ color:'#dc2626', type:'dashed', width:1.2 },
+            data: rows.filter(r=>r.deathCh!=null).map(r=>({ xAxis:r.deathCh-1 })) } }]
+      }, true);
+    }
+
+    // ===== 事件绑定 =====
+    el.querySelectorAll('.ls-chip').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const fid = btn.dataset.faction;
+        if(fid==='__all'){
+          currentFactions = new Set(factionIds);
+          el.querySelectorAll('.ls-chip').forEach(b=>{ b.classList.remove('bg-white','border-gray-300'); b.classList.add('bg-amber-100','border-amber-300'); });
+        } else {
+          if(currentFactions.has(fid)) currentFactions.delete(fid); else currentFactions.add(fid);
+          if(currentFactions.size===0) currentFactions=new Set(factionIds); // 不允许全空
+          btn.classList.toggle('bg-amber-100'); btn.classList.toggle('border-amber-300'); btn.classList.toggle('bg-white'); btn.classList.toggle('border-gray-300');
+          // 「全部」按钮状态
+          const allBtn = el.querySelector('.ls-chip[data-faction="__all"]');
+          if(currentFactions.size===factionIds.length){ allBtn.classList.add('bg-amber-100','border-amber-300'); allBtn.classList.remove('bg-white','border-gray-300'); }
+          else { allBtn.classList.remove('bg-amber-100','border-amber-300'); allBtn.classList.add('bg-white','border-gray-300'); }
+        }
+        if(currentView==='life') renderLife();
+      });
+    });
+    document.getElementById('ls-sort')?.addEventListener('change', e=>{ currentSort = e.target.value; if(currentView==='life') renderLife(); });
+    document.getElementById('ls-search')?.addEventListener('input', ()=>{ if(currentView==='life') renderLife(); });
+    el.querySelectorAll('.ls-vt').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        currentView = btn.dataset.v;
+        const lifeDiv = document.getElementById('lifespan-life'), heatDiv = document.getElementById('lifespan-heat');
+        if(currentView==='life'){ lifeDiv.style.display=''; heatDiv.style.display='none'; renderLife(); }
+        else { lifeDiv.style.display='none'; heatDiv.style.display=''; renderHeat(); }
+        el.querySelectorAll('.ls-vt').forEach(b=>{
+          b.classList.toggle('bg-amber-100', b.dataset.v===currentView);
+          b.classList.toggle('border-amber-300', b.dataset.v===currentView);
+          b.classList.toggle('bg-white', b.dataset.v!==currentView);
+          b.classList.toggle('border-gray-300', b.dataset.v!==currentView);
+        });
+      });
+    });
+
+    // ===== 初始渲染 =====
+    setTimeout(()=> renderLife(), 120);
   }
 
   /* ======== B8 三国官职演变图 Officer Rank Evolution Sankey ======== */
