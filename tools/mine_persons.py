@@ -31,7 +31,11 @@ EXCLUDE_NAMES = {
 }
 
 # ---- 227 人的额外别名阻断（非「姓+字」构词，longtail 去重用）----
-ALIAS_BLOCK = {'刘皇叔', '曹瞒', '伏后'}
+# 含尊称/官职/小名代称：这些绝非独立人物，防止被当新人物挖进长尾
+ALIAS_BLOCK = {
+    '刘皇叔', '曹瞒', '伏后',
+    '刘豫州', '曹阿瞒', '阿瞒', '孙讨虏', '孙会稽', '董国舅',
+}
 
 # ---- 复姓（繁体，最长匹配优先）----
 COMPOUND_SURNAMES = [
@@ -357,7 +361,7 @@ def cmd_build():
         cands = json.loads(CAND_PATH.read_text(encoding='utf-8'))
         for c in cands:
             cn = _normalize(c['name'])  # 异体统一
-            if cn in seen or cn in existing_names or cn in EXCLUDE_NAMES:
+            if cn in seen or cn in existing_names or cn in EXCLUDE_NAMES or cn in ALIAS_BLOCK:
                 continue
             if c['mentionCount'] < 5 or c['chapters'] < 3:
                 continue

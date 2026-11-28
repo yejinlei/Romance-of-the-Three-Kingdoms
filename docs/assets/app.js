@@ -5065,7 +5065,7 @@
 
     let curChapter = 120;
     let playing = false, timer = null;
-    function buildGraphData(){
+    function buildGraphData(narrow){
       const nodes = [];
       const nodeSet = new Set();
       relFirst.forEach(r=>{ if(r.first<=curChapter){ nodeSet.add(r.s); nodeSet.add(r.o); } });
@@ -5075,7 +5075,8 @@
       });
       nodeSet.forEach(id=>{
         const p=persons.find(x=>x.id===id); if(!p) return;
-        nodes.push({ id:id, name:p.name, symbolSize: Math.max(12, Math.min(40, 8+(p.mentionCount||0)/60)), itemStyle:{ color:pColor(p.faction), opacity:0.9, borderColor:'#fff', borderWidth:1.5 }, label:{ show:true, fontSize:9 }, faction:p.faction, mention:p.mentionCount });
+        const maxSize = narrow ? 26 : 40;
+        nodes.push({ id:id, name:p.name, symbolSize: Math.max(narrow?9:12, Math.min(maxSize, 8+(p.mentionCount||0)/60)), itemStyle:{ color:pColor(p.faction), opacity:0.9, borderColor:'#fff', borderWidth:1.5 }, label:{ show:true, fontSize: narrow?8:9 }, faction:p.faction, mention:p.mentionCount });
       });
       const links = [];
       relFirst.forEach(r=>{
@@ -5087,7 +5088,8 @@
     function renderGraph(){
       const c = document.getElementById('relnet-chart'); if(!c) return;
       const chart = echarts.getInstanceByDom(c) || echarts.init(c);
-      const {nodes, links} = buildGraphData();
+      const narrow = (c.clientWidth || 800) < 640;
+      const {nodes, links} = buildGraphData(narrow);
       chart.setOption({
         tooltip:{ formatter: p=>{
           if(p.dataType==='node') return `<b>${p.data.name}</b><br/>${p.data.faction||''} · 提及 ${p.data.mention||0}`;
@@ -5099,11 +5101,11 @@
         series:[{
           type:'graph', layout:'force', roam:true, draggable:true,
           data:nodes, links:links,
-          force:{ repulsion:120, edgeLength:[30,120], gravity:0.1, friction:0.2 },
+          force:{ repulsion: narrow?70:120, edgeLength: narrow?[20,80]:[30,120], gravity:0.1, friction:0.2 },
           emphasis:{ focus:'adjacency', lineStyle:{ width:3 } },
           lineStyle:{ opacity:0.6, curveness:0.05 },
           edgeSymbol:['none','arrow'], edgeSymbolSize:5,
-          label:{ show:true, position:'right', fontSize:9 },
+          label:{ show:true, position:'right', fontSize: narrow?8:9 },
           animationDuration:500
         }]
       }, true);
@@ -5124,7 +5126,7 @@
           ${Object.entries(factionColor).slice(0,6).map(([k,v])=>`<span class="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 rounded-full"><span class="w-2 h-2 rounded-full" style="background:${v}"></span>${k}</span>`).join('')}
         </div>
       </div>
-      <div id="relnet-chart" style="height:560px"></div>
+      <div id="relnet-chart" class="relnet-chart"></div>
     `;
     setTimeout(()=>{
       renderGraph();
@@ -6430,9 +6432,11 @@
                  itemStyle:{ color:'#dc2626' }, label:{ show:false } };
       }).filter(Boolean);
 
+      const lifeEl = document.getElementById('lifespan-life');
+      const narrow = lifeEl ? (lifeEl.clientWidth || 800) < 640 : false;
       if(!chart){
-        chart = echarts.init(document.getElementById('lifespan-life'));
-        window.addEventListener('resize', ()=>chart.resize());
+        chart = echarts.init(lifeEl);
+        window.addEventListener('resize', ()=>{ chart.resize(); if(currentView==='life') renderLife(); });
       }
       chart.setOption({
         tooltip:{
@@ -6450,12 +6454,12 @@
               ${born} · ${died}<br/>${debut}${debut&&exit?' → ':''}${exit}<br/>提及 ${r.mentionCount} 次${r.kind?` · ${r.kind}`:''}<br/><span class="text-xs text-blue-500">点击跳第 ${r.debutCh||1} 回</span>`;
           }
         },
-        grid:{ left:190, right:40, top:10, bottom:60 },
+        grid:{ left: narrow?104:190, right: narrow?20:40, top:10, bottom: narrow?52:60 },
         xAxis:{ type:'value', min:0, max:120, name:'回', nameLocation:'middle', nameGap:28,
-          axisLabel:{ interval:9, fontSize:10 }, splitLine:{ show:true, lineStyle:{ type:'dashed', color:'#e5e7eb' } }
+          axisLabel:{ interval: narrow?19:9, fontSize: narrow?9:10 }, splitLine:{ show:true, lineStyle:{ type:'dashed', color:'#e5e7eb' } }
         },
         yAxis:{ type:'category', data: yLabels, inverse:true,
-          axisLabel:{ fontSize:11, interval:0 }, axisTick:{ show:false },
+          axisLabel:{ fontSize: narrow?9:11, interval:0, width: narrow?94:180, overflow:'truncate' }, axisTick:{ show:false },
           splitLine:{ show:true, interval:0, lineStyle:{ color:'#f1f5f9' } }
         },
         dataZoom:[

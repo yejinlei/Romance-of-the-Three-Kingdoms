@@ -400,3 +400,33 @@ pre {
   .ft-ev { flex-direction: column; gap: 1px; }
   .ft-caveat { font-size: 12px; }
 }
+
+/* ==================== 移动端适配（任务8） ==================== */
+/* 顶部导航：窄屏换行 + 链接横向滚动，消除整页横向溢出 */
+@media (max-width: 768px) {
+  .topnav { padding: 0 12px; }
+  .topnav-inner { flex-wrap: wrap; height: auto; padding: 8px 0; gap: 6px; }
+  .topnav-brand { font-size: 17px; }
+  .topnav-sub { display: none; }
+  .topnav-links {
+    width: 100%; margin-left: 0; flex-wrap: nowrap;
+    overflow-x: auto; -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px; scrollbar-width: none;
+  }
+  .topnav-links::-webkit-scrollbar { display: none; }
+  .topnav-links a { padding: 6px 10px; font-size: 13px; }
+  .main-container { padding: 16px 12px 40px; }
+  .subtabs { gap: 4px; }
+  .subtab { padding: 5px 10px; font-size: 13px; }
+}
+
+/* 力导图容器（类控制高度，窄屏降高） */
+.relnet-chart { width: 100%; height: 560px; }
+
+@media (max-width: 640px) {
+  /* 人物生死谱各视图容器降高，避免窄屏纵向过度拉伸 */
+  #lifespan-life { min-height: 380px !important; }
+  #lifespan-fheat { min-height: 340px !important; }
+  #lifespan-heat { min-height: 320px !important; }
+  .relnet-chart { height: 420px; }
+}

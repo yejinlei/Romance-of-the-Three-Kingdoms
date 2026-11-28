@@ -1704,23 +1704,6 @@ window.SANGUO_PERSONS_EXT = {
   },
   {
    "id": "x100",
-   "name": "刘皇叔",
-   "nameTrad": "劉皇叔",
-   "style": null,
-   "alias": [],
-   "faction": "other",
-   "birth": null,
-   "death": null,
-   "deathSrc": null,
-   "debutCh": 11,
-   "exitCh": 83,
-   "mentionCount": 35,
-   "tier": "longtail",
-   "kind": "other",
-   "disambig": null
-  },
-  {
-   "id": "x101",
    "name": "孙礼",
    "nameTrad": "孫禮",
    "style": null,
@@ -1737,7 +1720,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x102",
+   "id": "x101",
    "name": "贾充",
    "nameTrad": "賈充",
    "style": null,
@@ -1754,7 +1737,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x103",
+   "id": "x102",
    "name": "田丰",
    "nameTrad": "田豐",
    "style": null,
@@ -1771,7 +1754,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x104",
+   "id": "x103",
    "name": "刘岱",
    "nameTrad": "劉岱",
    "style": null,
@@ -1788,7 +1771,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x105",
+   "id": "x104",
    "name": "孙桓",
    "nameTrad": "孫桓",
    "style": null,
@@ -1805,7 +1788,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x106",
+   "id": "x105",
    "name": "陈式",
    "nameTrad": "陳式",
    "style": null,
@@ -1822,7 +1805,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x107",
+   "id": "x106",
    "name": "伊籍",
    "nameTrad": "伊籍",
    "style": null,
@@ -1839,7 +1822,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x108",
+   "id": "x107",
    "name": "雷铜",
    "nameTrad": "雷銅",
    "style": null,
@@ -1856,7 +1839,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x109",
+   "id": "x108",
    "name": "杨松",
    "nameTrad": "楊松",
    "style": null,
@@ -1873,7 +1856,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x110",
+   "id": "x109",
    "name": "韩暹",
    "nameTrad": "韓暹",
    "style": null,
@@ -1890,7 +1873,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x111",
+   "id": "x110",
    "name": "吴兰",
    "nameTrad": "吳蘭",
    "style": null,
@@ -1907,7 +1890,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x112",
+   "id": "x111",
    "name": "刘辟",
    "nameTrad": "劉辟",
    "style": null,
@@ -1924,7 +1907,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x113",
+   "id": "x112",
    "name": "张虎",
    "nameTrad": "張虎",
    "style": null,
@@ -1941,7 +1924,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x114",
+   "id": "x113",
    "name": "吕旷",
    "nameTrad": "呂曠",
    "style": null,
@@ -1958,7 +1941,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x115",
+   "id": "x114",
    "name": "韩浩",
    "nameTrad": "韓浩",
    "style": null,
@@ -1975,7 +1958,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x116",
+   "id": "x115",
    "name": "陈震",
    "nameTrad": "陳震",
    "style": null,
@@ -1992,7 +1975,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x117",
+   "id": "x116",
    "name": "申耽",
    "nameTrad": "申耽",
    "style": null,
@@ -2009,7 +1992,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x118",
+   "id": "x117",
    "name": "许靖",
    "nameTrad": "許靖",
    "style": null,
@@ -2026,7 +2009,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x119",
+   "id": "x118",
    "name": "张卫",
    "nameTrad": "張衛",
    "style": null,
@@ -2043,7 +2026,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x120",
+   "id": "x119",
    "name": "关索",
    "nameTrad": "關索",
    "style": null,
@@ -2060,7 +2043,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x121",
+   "id": "x120",
    "name": "赵累",
    "nameTrad": "趙累",
    "style": null,
@@ -2077,7 +2060,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x122",
+   "id": "x121",
    "name": "杜琼",
    "nameTrad": "杜瓊",
    "style": null,
@@ -2094,7 +2077,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x123",
+   "id": "x122",
    "name": "董厥",
    "nameTrad": "董厥",
    "style": null,
@@ -2111,24 +2094,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x124",
-   "name": "曹瞒",
-   "nameTrad": "曹瞞",
-   "style": null,
-   "alias": [],
-   "faction": "other",
-   "birth": null,
-   "death": null,
-   "deathSrc": null,
-   "debutCh": 17,
-   "exitCh": 109,
-   "mentionCount": 8,
-   "tier": "longtail",
-   "kind": "other",
-   "disambig": null
-  },
-  {
-   "id": "x125",
+   "id": "x123",
    "name": "陈矫",
    "nameTrad": "陳矯",
    "style": null,
@@ -2145,7 +2111,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x126",
+   "id": "x124",
    "name": "雷薄",
    "nameTrad": "雷薄",
    "style": null,
@@ -2162,7 +2128,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x127",
+   "id": "x125",
    "name": "董昭",
    "nameTrad": "董昭",
    "style": null,
@@ -2179,7 +2145,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x128",
+   "id": "x126",
    "name": "崔琰",
    "nameTrad": "崔琰",
    "style": null,
@@ -2196,7 +2162,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x129",
+   "id": "x127",
    "name": "赵忠",
    "nameTrad": "趙忠",
    "style": null,
@@ -2213,7 +2179,7 @@ window.SANGUO_PERSONS_EXT = {
    "disambig": null
   },
   {
-   "id": "x130",
+   "id": "x128",
    "name": "吴硕",
    "nameTrad": "吳碩",
    "style": null,
