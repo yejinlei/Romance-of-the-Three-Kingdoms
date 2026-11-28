@@ -315,6 +315,51 @@ pre {
 }
 .pc-close:hover { background: #f5ead6; }
 
+/* ======================== 120 回总览页（任务6） ======================== */
+.ov-list { display: flex; flex-direction: column; gap: 10px; }
+.ov-card {
+  border: 1px solid #e5d9c3; border-radius: 10px; background: #fffdf6;
+  padding: 12px 14px; box-shadow: 0 1px 2px rgba(0,0,0,.03);
+  transition: box-shadow .15s ease, border-color .15s ease;
+}
+.ov-card:hover { border-color: #c9a35a; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.ov-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ov-no {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px; font-weight: 700; color: #8b6914; white-space: nowrap;
+  background: #f5ead6; padding: 2px 7px; border-radius: 5px;
+}
+.ov-title { font-size: 15px; font-weight: 700; color: #3a2a14; }
+.ov-read {
+  margin-left: auto; font-size: 12px; color: #8b0000; text-decoration: none;
+  border: 1px solid #c9b896; padding: 3px 10px; border-radius: 6px;
+  background: #fffdf5; white-space: nowrap;
+}
+.ov-read:hover { background: #f5ead6; color: #6d0000; }
+.ov-brief { margin-top: 7px; font-size: 13.5px; line-height: 1.62; color: #5a4a2e; }
+.ov-events { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+.ov-ev {
+  font-size: 12px; color: #8b6914; background: #fdf3e0; border: 1px solid #e8d3a8;
+  padding: 2px 8px; border-radius: 5px;
+}
+.ov-ev i.ov-v { font-style: normal; font-size: 10px; color: #b45309; margin-left: 3px; border: 1px solid #e8d3a8; border-radius: 3px; padding: 0 3px; }
+.ov-chips, .ov-places { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ov-capt { font-size: 12px; color: #9a8a6a; }
+.ov-chip {
+  font-size: 12px; color: #3a2a14; background: #fff; border: 1px solid #c9b896;
+  padding: 2px 9px; border-radius: 999px; cursor: pointer;
+  transition: background .12s ease, border-color .12s ease, transform .12s ease;
+}
+.ov-chip:hover { background: #f5ead6; border-color: #a8823e; transform: translateY(-1px); }
+.ov-place { font-size: 12px; color: #6b5a3a; background: #f1ede3; padding: 2px 8px; border-radius: 5px; }
+
+@media (max-width: 640px) {
+  .ov-card { padding: 10px 11px; }
+  .ov-title { font-size: 14px; }
+  .ov-brief { font-size: 13px; }
+  .ov-read { margin-left: 0; }
+}
+
 /* 窄屏适配 */
 @media (max-width: 640px) {
   .pc-card { width: calc(100vw - 24px); max-height: calc(100vh - 48px); }
