@@ -1435,6 +1435,7 @@
               ${virtualBadge(status)}
             </div>
             <p class="text-sm mt-1">${e.desc||''}</p>
+            <p class="text-xs text-[#9a7050] mt-1">出處：${e.source || `毛宗崗評本第${e.chapter||'?'}回`}</p>
             <div class="flex flex-wrap gap-1 mt-1">${(e.persons||[]).map(n=>`<span class="entity-tag text-xs">${n}</span>`).join('')}</div>
           </div>`;
         }).join('')}
@@ -5871,7 +5872,9 @@
         const hit = e.persons.some(n=> t(n)===r.name);
         if(hit) evs.push(e);
       });
-      return evs.slice(0, 6);
+      // 按回目排序，避免重要结局事件被截断；卡片自身可滚动
+      evs.sort((a,b)=>(a.chapter||0)-(b.chapter||0));
+      return evs.slice(0, 20);
     }
 
     function showPersonCard(r){

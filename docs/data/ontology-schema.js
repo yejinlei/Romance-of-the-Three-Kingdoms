@@ -288,7 +288,7 @@ const SANGUO_ONTOLOGY = {
       def: '具名战役。含年份、地点、参战人物、结果与虚实标注。',
       props: ['year', 'placeIds', 'keyPersonIds', 'result', 'historicalStatus'],
       examples: ['官渡之战', '赤壁之战', '夷陵之战'] },
-    { id: 'Event', label: '事件', axis: 'A4', layer: 'L5', estCount: 120,
+    { id: 'Event', label: '事件', axis: 'A4', layer: 'L5', estCount: 128,
       def: '具名情节单元（桃园结义、三顾茅庐、白帝托孤……），可跨回目。',
       props: ['year', 'persons', 'places', 'kind', 'historicalStatus', 'narratedIn'],
       examples: ['桃园结义', '温酒斩华雄（移花接木）'] },
