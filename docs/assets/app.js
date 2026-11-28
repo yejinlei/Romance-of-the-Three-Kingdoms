@@ -6261,12 +6261,20 @@
 
     // ===== UI：筛选 chips + 排序 + 搜索 + 视图切换 =====
     const factionIds = Array.from(new Set(rows.map(r=>r.faction))).sort((a,b)=> a==='other'?1:(b==='other'?-1:a.localeCompare(b)));
-    const DEFAULT_SHOW = 40; // 默认显示行数（避免 357 人全部堆叠糊成一团），其余用 dataZoom 下钻
+    // 人数口径拆分：本体人物表 + 扩展人物表 = 合并总数（避免读者混淆三套数字）
+    const nCore = rows.filter(r=>r.tier==='core').length;
+    const nTail = rows.filter(r=>r.tier==='longtail').length;
+    const nBase = rows.filter(r=>r.src==='227').length;
+    const nExt  = rows.filter(r=>r.src==='ext').length;
+    const nExtCore = rows.filter(r=>r.src==='ext' && r.tier!=='longtail').length;
+    const nExtTail = rows.filter(r=>r.src==='ext' && r.tier==='longtail').length;
+    const DEFAULT_SHOW = 40; // 默认显示行数（避免全部人物堆叠糊成一团），其余用 dataZoom 下钻
 
     el.innerHTML = `
       <h3 class="sub-h mb-2">人物生死谱 · Life Span Spectrum</h3>
       <p class="text-sm text-gray-600 mb-2">
-        共 <b>${rows.length}</b> 人（核心层 ${rows.filter(r=>r.tier==='core').length} · 长尾层 ${rows.filter(r=>r.tier==='longtail').length}）；
+        共 <b>${rows.length}</b> 人（核心层 ${nCore} · 长尾层 ${nTail}）。
+        <b>人数口径</b>：本体人物表 <b>${nBase}</b> 人（sanguo-data.js，均计入核心层）＋ 扩展人物表 <b>${nExt}</b> 人（persons-ext.js，核心 ${nExtCore} · 长尾 ${nExtTail}）＝ 合并后 <b>${rows.length}</b> 人；长尾 ${nTail} 人全部来自扩展表。
         默认视图为「阵营 × 回 活跃热力图」（12 阵营 × 120 回，格内数字=该回活跃人数，点击钻取该阵营生命线）；
         亦可切换「生命线」（纵轴=人物，色带=活跃期，末端三角=史载卒年）与「Top-30 热力图」。
         坐骑、仙道、方士、隐士、宦官群体已排除（只收有名有姓的人物）。
