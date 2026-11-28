@@ -29,18 +29,24 @@ const VERSION_ONTOLOGY = {
     },
     lizhuowu: {
       id: 'lizhuowu', label: '李卓吾评本', kind: 'hui', splitKind: 'chapter',
-      splitOpts: { prefix: '###' }, unitKind: '回', unitCount: 120, file: '李卓吾评本_OCR.txt',
-      ocr: true, hasAnno: true, annoStyle: 'inline-bracket', note: '明萬曆建陽刊《李卓吾先生批評三國志》，120回（缺第105回）；识读。'
+      splitOpts: { prefix: '###' }, unitKind: '回', unitCount: 120, file: '李卓吾評本_OCR.txt',
+      ocr: true, hasAnno: true, annoStyle: 'inline-bracket',
+      reindex: true, // 同 huiping：OCR 误字「第一百五零回」被 cn2num 读成第100回（与真第100回重号、缺105），按出现序重编号还原 1..120
+      note: '明萬曆建陽刊《李卓吾先生批評三國志》，120回；识读。'
     },
     zhongbojing: {
       id: 'zhongbojing', label: '钟伯敬评本', kind: 'hui', splitKind: 'chapter',
-      splitOpts: { prefix: '###' }, unitKind: '回', unitCount: 120, file: '钟伯敬评本_OCR.txt',
-      ocr: true, hasAnno: true, annoStyle: 'inline-bracket', note: '明末鍾惺批评本，120回（缺第105回）；识读。'
+      splitOpts: { prefix: '###' }, unitKind: '回', unitCount: 120, file: '鍾伯敬評本_OCR.txt',
+      ocr: true, hasAnno: true, annoStyle: 'inline-bracket',
+      reindex: true, // 同 huiping：OCR 误字「第一百五零回」→重号第100回→缺105，按出现序重编号还原 1..120
+      note: '明末鍾惺批评本，120回；识读。'
     },
     liyu: {
       id: 'liyu', label: '笠翁评阅本', kind: 'hui', splitKind: 'chapter',
-      splitOpts: { prefix: '###' }, unitKind: '回', unitCount: 120, file: '笠翁评阅本_OCR.txt',
-      ocr: true, hasAnno: true, annoStyle: 'inline-bracket', note: '清初李漁评阅本，120回（缺第105回）；识读。'
+      splitOpts: { prefix: '###' }, unitKind: '回', unitCount: 120, file: '笠翁評閱本_OCR.txt',
+      ocr: true, hasAnno: true, annoStyle: 'inline-bracket',
+      reindex: true, // 同 huiping：OCR 误字「第一百五零回」→重号第100回→缺105，按出现序重编号还原 1..120
+      note: '清初李漁评阅本，120回；识读。'
     },
 
     /* ---- jiajing 系：24卷×10则 → 毛本回（则号近似） ----
