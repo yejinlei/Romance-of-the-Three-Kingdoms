@@ -265,3 +265,59 @@ pre {
   font-size: 11.5px;
   color: #9a7050;
 }
+
+/* ================= 人物档案卡（人物生死谱 → 点人物弹卡片） ================= */
+.pc-overlay {
+  position: fixed; inset: 0; z-index: 10000;
+  background: rgba(30,20,10,.45);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+}
+.pc-card {
+  width: 420px; max-width: calc(100vw - 32px); max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  background: #fffdf5; border: 1px solid #c9b896; border-radius: 10px;
+  box-shadow: 0 16px 48px rgba(60,30,0,.35);
+  font-size: 14px; line-height: 1.7; color: #3a2410;
+}
+.pc-head { padding: 14px 18px 12px; color: #fff; border-radius: 10px 10px 0 0; }
+.pc-title { font-size: 20px; font-weight: 700; }
+.pc-style { font-size: 14px; font-weight: 400; opacity: .92; margin-left: 6px; }
+.pc-sub { font-size: 12px; opacity: .92; margin-top: 2px; }
+.pc-body { padding: 12px 18px 6px; }
+.pc-sec { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0; border-bottom: 1px dashed #e8dcc2; }
+.pc-sec:last-child { border-bottom: none; }
+.pc-k { flex: 0 0 46px; color: #9a7050; font-size: 12.5px; padding-top: 2px; }
+.pc-v { flex: 1; color: #3a2410; font-size: 13.5px; word-break: break-word; }
+.pc-rel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pc-rel-item {
+  display: inline-block; padding: 1px 8px; border: 1px solid #cbd5e1; border-radius: 12px;
+  font-size: 12px; background: #f8fafc; cursor: pointer; white-space: nowrap;
+}
+.pc-rel-item:hover { background: #eef2ff; border-color: #818cf8; }
+.pc-rel-item b { font-weight: 600; }
+.pc-rel-note { font-size: 12px; color: #64748b; line-height: 1.9; }
+.pc-peer { cursor: pointer; color: #1d4ed8; border-bottom: 1px dotted #93c5fd; }
+.pc-peer:hover { color: #1e3a8a; }
+.pc-quote { margin: 3px 0; color: #7c2d12; }
+.pc-quote-sub { font-size: 12px; color: #9a7050; margin-left: 4px; }
+.pc-ev { margin: 3px 0; }
+.pc-ev-sub { font-size: 12px; color: #9a7050; margin-left: 6px; }
+.pc-foot { display: flex; gap: 10px; padding: 10px 18px 16px; }
+.pc-btn {
+  padding: 6px 14px; background: #8b0000; color: #fff; border: none; border-radius: 6px;
+  font-size: 13px; cursor: pointer;
+}
+.pc-btn:hover { background: #6d0000; }
+.pc-close {
+  padding: 6px 14px; background: #fffdf5; color: #5a3a1a; border: 1px solid #c9b896; border-radius: 6px;
+  font-size: 13px; cursor: pointer;
+}
+.pc-close:hover { background: #f5ead6; }
+
+/* 窄屏适配 */
+@media (max-width: 640px) {
+  .pc-card { width: calc(100vw - 24px); max-height: calc(100vh - 48px); }
+  .pc-sec { flex-direction: column; gap: 2px; }
+  .pc-k { flex: none; }
+}

@@ -155,7 +155,11 @@
 
   /* ======================== 合并扩充数据 ======================== */
   const T2S = (typeof global.t2s === 'function') ? global.t2s : (typeof globalThis.t2s === 'function' ? globalThis.t2s : null);
-  const T2S_MAP_INLINE = {'關':'关','張':'张','劉':'刘','諸':'诸','趙':'赵','馬':'马','黃':'黄','龐':'庞','孫':'孙','權':'权','魯':'鲁','呂':'吕','陸':'陆','顧':'顾','寧':'宁','統':'统','蓋':'盖','韓':'韩','蔣':'蒋','費':'费','禕':'祎','鄧':'邓','鍾':'钟','顏':'颜','醜':'丑','遼':'辽','詡':'诩','維':'维','會':'会','師':'师','騰':'腾','岱':'岱','遂':'遂','琦':'琦','琮':'琮','瑁':'瑁','越':'越','璋':'璋','嚴':'严','寶':'宝','進':'进','紹':'绍','術':'术','紀':'纪','靈':'灵','勳':'勋','楊':'杨','傕':'傕','儒':'儒','雄':'雄','濟':'济','宮':'宫','順':'顺','霸':'霸','蟬':'蝉','祖':'祖','蔡':'蔡','蒯':'蒯','禪':'禅','讖':'谶','譙':'谯','遜':'逊','堅':'坚','策':'策','皓':'皓','叡':'睿','奐':'奂','邕':'邕','衡':'衡','禰':'祢','許':'许','攸':'攸','郃':'郃','瓊':'琼','惇':'惇','淵':'渊','晃':'晃','緒':'绪','誕':'诞','欽':'钦','儉':'俭','表':'表','松':'松','正':'正','顏':'颜','良':'良','覽':'览','配':'配','圖':'图','豐':'丰','授':'授','譚':'谭','尚':'尚','熙':'熙','幹':'干'};
+  const T2S_MAP_INLINE = {'關':'关','張':'张','劉':'刘','諸':'诸','趙':'赵','馬':'马','黃':'黄','龐':'庞','孫':'孙','權':'权','魯':'鲁','呂':'吕','陸':'陆','顧':'顾','寧':'宁','統':'统','蓋':'盖','韓':'韩','蔣':'蒋','費':'费','禕':'祎','鄧':'邓','鍾':'钟','顏':'颜','醜':'丑','遼':'辽','詡':'诩','維':'维','會':'会','師':'师','騰':'腾','岱':'岱','遂':'遂','琦':'琦','琮':'琮','瑁':'瑁','越':'越','璋':'璋','嚴':'严','寶':'宝','進':'进','紹':'绍','術':'术','紀':'纪','靈':'灵','勳':'勋','楊':'杨','傕':'傕','儒':'儒','雄':'雄','濟':'济','宮':'宫','順':'顺','霸':'霸','蟬':'蝉','祖':'祖','蔡':'蔡','蒯':'蒯','禪':'禅','讖':'谶','譙':'谯','遜':'逊','堅':'坚','策':'策','皓':'皓','叡':'睿','奐':'奂','邕':'邕','衡':'衡','禰':'祢','許':'许','攸':'攸','郃':'郃','瓊':'琼','惇':'惇','淵':'渊','晃':'晃','緒':'绪','誕':'诞','欽':'钦','儉':'俭','表':'表','松':'松','正':'正','顏':'颜','良':'良','覽':'览','配':'配','圖':'图','豐':'丰','授':'授','譚':'谭','尚':'尚','熙':'熙','幹':'干',
+  // 补充：t2s.js 未收录的生僻字（生僻人名、谶语来源等），作为兜底
+  '璚':'瓒','協':'协','辯':'辩','嚴':'严','肅':'肃','儀':'仪','濬':'浚','闞':'阚','宮':'宫','習':'习',
+  '語':'语','詩':'诗','讖':'谶','虛':'虚','長':'长','童':'童','謠':'谣','夢':'梦','獲':'获','孟':'孟',
+  '肅':'肃','瓚':'瓒','闞':'阚','濬':'浚','宮':'宫','習':'习'};
   function simpleT2S(s){ if(!s) return s; if(typeof T2S==='function') return T2S(s); return String(s).split('').map(c=>T2S_MAP_INLINE[c]||c).join(''); }
   function normName(s){ return simpleT2S(s); }
   function personIdByName(name){ const n=normName(name); const p=(data.persons||[]).find(x=>normName(x.name)===n); return p?p.id:null; }
@@ -5785,10 +5789,202 @@
         const idx = ps.value && ps.value[0];
         if(idx==null) return;
         const r = visible[idx]; if(!r) return;
-        const ch = r.debutCh || r.exitCh || 1;
-        window.open(`read.html?edition=mao&unit=${ch}`, '_blank');
+        showPersonCard(r);
       });
     }
+
+    /* ===== 人物档案卡：点生命线（或热力图格）弹出生卒/阵营/出场回/关系链/名句 ===== */
+    let personCard = null;   // 当前弹层 DOM
+
+    // 关系中文标签（与 REL_PRED_LABEL 一致，闭包内独立副本避免依赖顺序）
+    const PRED_CN = {
+      swornBrotherOf:'结义兄弟', lordOf:'君临', vassalOf:'臣属于',
+      sonOf:'之子', adoptedSonOf:'养子', fatherOf:'之父',
+      motherOf:'之母', elderBrotherOf:'长兄', sisterOf:'姊妹',
+      marriedTo:'妻室', opponentOf:'对手', usedBy:'为…所用'
+    };
+
+    // 建立 id/refId → 显示名 映射（含 227 人 + ext 新人），用于关系链另一端反查
+    const idToRow = new Map();
+    rows.forEach(r=> idToRow.set(r.id, r));
+    // 别名反查：ext 新人 name/alias → row（关系链可能用别名引用）
+    const aliasToRow = new Map();
+    rows.forEach(r=>{
+      aliasToRow.set(r.name, r);
+      const ep = (EP.persons||[]).find(p=>p.id===r.id);
+      if(ep) (ep.alias||[]).forEach(a=> aliasToRow.set(a, r));
+      (SD.persons||[]).forEach(p=>{ if(p.name===r.name) aliasToRow.set(p.name, r); });
+    });
+
+    // 收集某人物关系链（纯 refId + 别名兜底），返回 [{label, otherName, otherId}]
+    function personRelList(r){
+      const out = [];
+      const rels = (typeof relations!=='undefined') ? relations : [];
+      rels.forEach(rel=>{
+        // 若 r 是 227 人（id 为 pNN），直接按 refId 匹配
+        const isSubject = rel.subject === r.id;
+        const isObject = rel.object === r.id;
+        if(!isSubject && !isObject) return;
+        const otherId = isSubject ? rel.object : rel.subject;
+        const otherRow = idToRow.get(otherId);
+        const otherName = otherRow ? otherRow.name : ('p'+otherId.replace(/^p/,''));
+        const pred = PRED_CN[rel.predicate] || rel.predicate;
+        const label = isSubject ? pred : ('← ' + pred);
+        out.push({ label, otherName, otherId, dir: isSubject?'→':'←' });
+      });
+      // 去重（同一人对同一关系的重复）
+      const seen = new Set();
+      const uniq = out.filter(o=>{ const k=o.label+'|'+o.otherName; if(seen.has(k)) return false; seen.add(k); return true; });
+      return uniq;
+    }
+
+    // 名句/谶语：prophecies 按「谶语来源/应验之人 = 本人」或「chapter 落活跃区间」匹配
+    function personQuotes(r){
+      const t = simpleT2S;
+      const qs = [];
+      const inRange = ch => r.debutCh!=null && r.exitCh!=null && ch>=r.debutCh-3 && ch<=r.exitCh+3;
+      (TOP.prophecies||[]).forEach(p=>{
+        if(!p.prophet) return;
+        // fulfilled 可能是字符串或数组
+        const fulfilledArr = Array.isArray(p.fulfilled) ? p.fulfilled : (p.fulfilled?[p.fulfilled]:[]);
+        const isSelf = t(p.prophet)===r.name || fulfilledArr.some(f=>t(f)===r.name);
+        // 非亲历的谶语：仅当 prophet 本身是一个真实人物（转简后能命中生死谱）时，
+        // 才在活跃区间内作为「同时代谶语」展示，避免「曹操夢/杜甫詩」这类标签误贴。
+        const prophetIsPerson = !!(idToRow ? Array.from(aliasToRow.keys()).some(k=>k===t(p.prophet)) : false);
+        const near = p.chapter && prophetIsPerson && inRange(p.chapter);
+        if(!isSelf && !near) return;
+        qs.push({
+          self: isSelf,
+          chapter: p.chapter,
+          text: p.content,
+          sub: (t(p.prophet)===r.name ? '' : t(p.prophet))
+        });
+      });
+      return qs.slice(0, 4);
+    }
+    function personEvents(r){
+      const t = simpleT2S;
+      const evs = [];
+      (TOP.events||[]).forEach(e=>{
+        if(!e.persons || !e.persons.length) return;
+        // 事件 persons 含本人（转简后）
+        const hit = e.persons.some(n=> t(n)===r.name);
+        if(hit) evs.push(e);
+      });
+      return evs.slice(0, 6);
+    }
+
+    function showPersonCard(r){
+      if(!r) return;
+      closePersonCard();
+      const born = r.birth ? `生 ${r.birth}` : '生 不明';
+      const died = r.death ? `卒 ${r.death}${r.deathSrc?`（${r.deathSrc}）`:''}` : '卒 不明';
+      const debut = r.debutCh!=null ? `第 ${r.debutCh} 回` : '—';
+      const exit = r.exitCh!=null ? `第 ${r.exitCh} 回` : '—';
+      const factionTag = r.factionLabel || '—';
+
+      // 官号/籍贯：从 SD.persons 按 id 或 name 取
+      let title='', native='';
+      const sp = (SD.persons||[]).find(p=> p.id===r.id || p.name===r.name);
+      if(sp){ title = sp.title || ''; native = sp.nativePlace || ''; }
+
+      // 关系链
+      const rels = personRelList(r);
+      // 同阵营同僚（补充：ext 新人关系链常为空）
+      const peers = rows.filter(x=> x.faction===r.faction && x.id!==r.id && x.tier==='core')
+                        .slice(0, 8).map(x=>x.name);
+
+      // 名句/大事
+      const quotes = personQuotes(r);
+      const evts = personEvents(r);
+
+      const escHtml = s=> String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+      const headColor = FACTION_COLOR[r.faction] || '#94a3b8';
+      let html = `
+        <div class="pc-head" style="background:${headColor}">
+          <div class="pc-title">${escHtml(r.name)}${r.style?`<span class="pc-style">（${escHtml(r.style)}）</span>`:''}</div>
+          <div class="pc-sub">${escHtml(factionTag)}${r.tier==='longtail'?' · 长尾人物':''}${r.kind?` · ${escHtml(r.kind)}`:''}</div>
+        </div>
+        <div class="pc-body">
+          <div class="pc-sec"><span class="pc-k">生卒</span><span class="pc-v">${born} · ${died}</span></div>
+          <div class="pc-sec"><span class="pc-k">登场</span><span class="pc-v">${debut}${debut!=='—' && exit!=='—' ? ' → ' + exit : ''}</span></div>
+          ${title?`<div class="pc-sec"><span class="pc-k">官号</span><span class="pc-v">${escHtml(title)}</span></div>`:''}
+          ${native?`<div class="pc-sec"><span class="pc-k">籍贯</span><span class="pc-v">${escHtml(native)}</span></div>`:''}
+          <div class="pc-sec"><span class="pc-k">提及</span><span class="pc-v">${r.mentionCount||0} 次</span></div>`;
+
+      // 关系链
+      if(rels.length || peers.length){
+        html += `<div class="pc-sec"><span class="pc-k">关系</span><span class="pc-v pc-rel">`;
+        if(rels.length){
+          html += rels.slice(0,8).map(rel=>{
+            return `<span class="pc-rel-item" ${rel.otherId?`data-pid="${escHtml(rel.otherId)}"`:''} style="border-color:${FACTION_COLOR[idToRow.get(rel.otherId)?.faction]||'#cbd5e1'}">${escHtml(rel.label)} <b>${escHtml(rel.otherName)}</b></span>`;
+          }).join('');
+        }
+        if(peers.length){
+          html += `<span class="pc-rel-note">同阵营：${peers.map(p=>`<span class="pc-peer" data-pid="${escHtml(r.id)}">${escHtml(p)}</span>`).join('、')}</span>`;
+        }
+        html += `</span></div>`;
+      }
+
+      // 名句/谶语
+      if(quotes.length){
+        html += `<div class="pc-sec"><span class="pc-k">名句</span><span class="pc-v">` +
+          quotes.map(q=>`<div class="pc-quote">「${escHtml(q.text)}」<span class="pc-quote-sub">— ${escHtml(q.sub||'')}（第 ${q.chapter} 回）</span></div>`).join('') + `</span></div>`;
+      }
+
+      // 相关大事
+      if(evts.length){
+        html += `<div class="pc-sec"><span class="pc-k">大事</span><span class="pc-v">` +
+          evts.map(e=>`<div class="pc-ev">${escHtml(e.name)}<span class="pc-ev-sub">第 ${e.chapter} 回 · ${escHtml(e.place||'')}${e.virtual?' · 虚构':''}</span></div>`).join('') + `</span></div>`;
+      }
+
+      html += `
+        </div>
+        <div class="pc-foot">
+          <button class="pc-btn" data-ch="${r.debutCh||r.exitCh||1}">跳到登场回</button>
+          <button class="pc-close">关闭</button>
+        </div>`;
+
+      const overlay = document.createElement('div');
+      overlay.className = 'pc-overlay';
+      overlay.innerHTML = `<div class="pc-card">${html}</div>`;
+      document.body.appendChild(overlay);
+      personCard = overlay;
+
+      // 事件
+      overlay.addEventListener('click', e=>{
+        if(e.target === overlay) closePersonCard();
+      });
+      overlay.querySelector('.pc-close')?.addEventListener('click', closePersonCard);
+      overlay.querySelector('.pc-btn')?.addEventListener('click', e=>{
+        const ch = e.currentTarget.dataset.ch;
+        window.open(`read.html?edition=mao&unit=${ch}`, '_blank');
+      });
+      // 关系另一端 → 也弹卡片
+      overlay.querySelectorAll('.pc-rel-item[data-pid]').forEach(it=>{
+        it.addEventListener('click', ()=>{
+          const pid = it.dataset.pid;
+          const target = idToRow.get(pid);
+          if(target) showPersonCard(target);
+        });
+      });
+      // 同阵营人名 → 弹对应卡片（经 aliasToRow 反查）
+      overlay.querySelectorAll('.pc-peer').forEach(it=>{
+        it.addEventListener('click', ()=>{
+          const nm = it.textContent;
+          const target = aliasToRow.get(nm);
+          if(target) showPersonCard(target);
+        });
+      });
+    }
+    function closePersonCard(){
+      if(personCard){ personCard.remove(); personCard = null; }
+    }
+    document.addEventListener('keydown', e=>{ if(e.key==='Escape') closePersonCard(); });
+    // 调试/测试钩子：允许外部触发档案卡
+    window.__showPersonCard = showPersonCard;
+    window.__closePersonCard = closePersonCard;
 
     function renderHeat(){
       const TOP_N = 30;
