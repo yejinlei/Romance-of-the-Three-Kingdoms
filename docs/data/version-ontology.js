@@ -24,6 +24,7 @@ const VERSION_ONTOLOGY = {
     huiping: {
       id: 'huiping', label: '七家汇评本', kind: 'hui', splitKind: 'chapter',
       splitOpts: {}, unitKind: '回', unitCount: 120, file: '七家汇评本.txt',
+      reindex: true, // OCR 误字「第一百五零回」被 cn2num 读成第100回（与真第100回重号、缺105），按出现序重编号还原
       hasAnno: true, annoStyle: 'inline-bracket', note: '汇辑毛宗岗、李贽、钟惺、李渔批语，120回；正文内联【】批语。'
     },
     lizhuowu: {
