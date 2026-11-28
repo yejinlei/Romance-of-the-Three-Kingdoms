@@ -5467,7 +5467,10 @@
       '董卓集团':'f-dong','李傕郭汜集团':'f-dong','李傕郭汜':'f-dong',
       '吕布集团':'f-lv','荆州刘表':'f-liu','刘表集团':'f-liu',
       '益州刘璋':'f-zhang','刘璋集团':'f-zhang','公孙度集团':'other',
-      '袁绍集团':'f-yuan','袁术集团':'f-yuan2','张济集团→曹操':'other','南蛮':'other'
+      '袁绍集团':'f-yuan','袁术集团':'f-yuan2','张济集团→曹操':'other','南蛮':'other',
+      // 227 人残余 faction 补映射（避免误入 other）
+      '汉室宦官':'other','东汉太医':'other','东汉':'other','坐骑':'other',
+      '刘表集团→曹操':'f-liu','荆州刘度集团':'f-liu','荆州刘表集团':'f-liu','袁绍集团→曹操':'f-yuan'
     };
     const FACTION_COLOR = {};
     const FACTION_LABEL = {};
@@ -5529,13 +5532,14 @@
 
     // ===== UI：筛选 chips + 排序 + 搜索 + 视图切换 =====
     const factionIds = Array.from(new Set(rows.map(r=>r.faction))).sort((a,b)=> a==='other'?1:(b==='other'?-1:a.localeCompare(b)));
-    const ALLOWED = 60; // 默认渲染上限，超过时 dataZoom 控制
+    const DEFAULT_SHOW = 40; // 默认显示行数（避免 357 人全部堆叠糊成一团），其余用 dataZoom 下钻
 
     el.innerHTML = `
       <h3 class="sub-h mb-2">人物生死谱 · Life Span Spectrum</h3>
       <p class="text-sm text-gray-600 mb-2">
         共 <b>${rows.length}</b> 人（核心层 ${rows.filter(r=>r.tier==='core').length} · 长尾层 ${rows.filter(r=>r.tier==='longtail').length}）；
-        纵轴=人物，横轴=第 1–120 回；色带=活跃期（从登场回至末提及回），末端三角=史载卒年映射回。
+        默认视图为「阵营 × 回 活跃热力图」（12 阵营 × 120 回，格内数字=该回活跃人数，点击钻取该阵营生命线）；
+        亦可切换「生命线」（纵轴=人物，色带=活跃期，末端三角=史载卒年）与「Top-30 热力图」。
         坐骑、仙道、方士、隐士、宦官群体已排除（只收有名有姓的人物）。
       </p>
       <div class="flex flex-wrap gap-2 items-center mb-2">
@@ -5546,14 +5550,18 @@
           const col = FACTION_COLOR[fid] || '#94a3b8';
           return `<button class="ls-chip px-2 py-0.5 text-xs rounded border" data-faction="${fid}" style="border-color:${col};background:${col}22;">${FACTION_LABEL[fid]} <span class="text-gray-400">(${cnt})</span></button>`;
         }).join('')}
+        <span class="mx-2 text-gray-300">|</span>
+        <label class="text-xs text-gray-500 flex items-center gap-1">
+          <input type="checkbox" id="ls-core" class="accent-amber-600" checked> 仅核心层（${rows.filter(r=>r.tier==='core').length}）
+        </label>
       </div>
       <div class="flex flex-wrap gap-2 items-center mb-2">
         <span class="text-xs text-gray-500">排序：</span>
         <select id="ls-sort" class="text-xs border rounded px-2 py-0.5">
+          <option value="mention" selected>提及次数（多→少）</option>
           <option value="debut">登场回（早→晚）</option>
           <option value="exit">退场回（早→晚）</option>
           <option value="span">活跃跨度（长→短）</option>
-          <option value="mention">提及次数（多→少）</option>
           <option value="birth">生年（早→晚）</option>
           <option value="death">卒年（早→晚）</option>
           <option value="name">姓名（音序）</option>
@@ -5561,18 +5569,21 @@
         <span class="text-xs text-gray-500 ml-3">搜索：</span>
         <input id="ls-search" type="text" placeholder="姓名 / 字" class="text-xs border rounded px-2 py-0.5 w-40">
         <span class="text-xs text-gray-500 ml-3">视图：</span>
-        <button class="ls-vt px-2 py-0.5 text-xs rounded border bg-amber-100 border-amber-300" data-v="life">生命线</button>
+        <button class="ls-vt px-2 py-0.5 text-xs rounded border bg-amber-100 border-amber-300" data-v="fheat">阵营活跃热力图</button>
+        <button class="ls-vt px-2 py-0.5 text-xs rounded border border-gray-300" data-v="life">生命线</button>
         <button class="ls-vt px-2 py-0.5 text-xs rounded border border-gray-300" data-v="heat">Top-30 热力图</button>
       </div>
-      <div id="lifespan-life" style="min-height:480px"></div>
+      <div id="lifespan-fheat" style="min-height:420px"></div>
+      <div id="lifespan-life" style="display:none;min-height:480px"></div>
       <div id="lifespan-heat" style="display:none;min-height:360px"></div>
     `;
 
     // ===== 渲染函数 =====
     let currentFactions = new Set(factionIds);  // 默认全选
-    let currentSort = 'debut';
-    let currentView = 'life';
+    let currentSort = 'mention';  // 默认按提及次数：核心人物优先，避免长尾淹没主线
+    let currentView = 'fheat';  // 默认阵营活跃热力图（12 阵营 × 120 回，永清晰），可切生命线/Top-30
     let chart = null;
+    let fheatChart = null;
     let heatChart = null;
 
     function applySort(list){
@@ -5590,9 +5601,84 @@
       return list;
     }
 
+    function renderFactionHeat(){
+      // 主视图：12 阵营 × 120 回 活跃热力图——永清晰，一眼看各阵营兴衰
+      const fids = factionIds;
+      const heat = [];
+      fids.forEach((fid, fi)=>{
+        const members = rows.filter(r=> r.faction===fid);
+        // 每回该阵营活跃人数（按登场-退场窗口累计）
+        for(let ci=0; ci<120; ci++){
+          let cnt = 0;
+          members.forEach(r=>{
+            const d = r.debutCh ?? 0, e = r.exitCh ?? r.debutCh ?? 0;
+            if(ci >= d-1 && ci <= e-1) cnt++;
+          });
+          if(cnt>0) heat.push([ci, fi, cnt]);
+        }
+      });
+      const maxCnt = Math.max(1, ...heat.map(h=>h[2]));
+      if(!fheatChart){
+        fheatChart = echarts.init(document.getElementById('lifespan-fheat'));
+        window.addEventListener('resize', ()=>fheatChart.resize());
+      }
+      fheatChart.setOption({
+        tooltip:{
+          formatter:p=>{
+            if(!p.data || p.data[0]===undefined) return '';
+            const ci = p.data[0], fi = p.data[1], cnt = p.data[2];
+            const fid = fids[fi];
+            const lbl = FACTION_LABEL[fid] || fid;
+            return `<b>${lbl}</b><br/>第 ${ci+1} 回：<b>${cnt}</b> 人活跃<br/><span class="text-xs text-blue-500">点击钻取该阵营生命线</span>`;
+          }
+        },
+        grid:{ left:130, right:30, top:10, bottom:50 },
+        xAxis:{ type:'category', data: Array.from({length:120},(_,i)=>(i+1)%20===0||i===0?(i+1):''),
+          axisLabel:{ interval:0, fontSize:9 }, name:'回', nameLocation:'middle', nameGap:32,
+          splitArea:{ show:true } },
+        yAxis:{ type:'category', data: fids.map(fid=>{
+            const cnt = rows.filter(r=>r.faction===fid).length;
+            return `${FACTION_LABEL[fid]||fid} (${cnt})`;
+          }),
+          axisLabel:{ fontSize:11 }, inverse:true },
+        visualMap:{ min:0, max:maxCnt, show:true, orient:'horizontal', left:'center', bottom:4,
+          inRange:{ color:['#f8fafc','#93c5fd','#3b82f6','#1e3a8a'] }, text:['多','少'], itemWidth:10, itemHeight:80,
+          textStyle:{ fontSize:10 } },
+        series:[{
+          type:'heatmap', data:heat,
+          emphasis:{ itemStyle:{ borderColor:'#000', borderWidth:1 } },
+          label:{ show:true, fontSize:9, formatter:p=> p.data[2]>0 ? p.data[2] : '' }
+        }]
+      }, true);
+      fheatChart.off('click');
+      fheatChart.on('click', p=>{
+        if(!p.data || p.data[1]===undefined) return;
+        const fid = fids[p.data[1]];
+        // 钻取：只保留该阵营 + 切到生命线视图
+        currentFactions = new Set([fid]);
+        currentView = 'life';
+        const lifeDiv = document.getElementById('lifespan-life'), heatDiv = document.getElementById('lifespan-heat'), fDiv = document.getElementById('lifespan-fheat');
+        lifeDiv.style.display=''; heatDiv.style.display='none'; fDiv.style.display='none';
+        el.querySelectorAll('.ls-vt').forEach(b=>{
+          b.classList.toggle('bg-amber-100', b.dataset.v==='life');
+          b.classList.toggle('border-amber-300', b.dataset.v==='life');
+          b.classList.toggle('bg-white', b.dataset.v!=='life');
+          b.classList.toggle('border-gray-300', b.dataset.v!=='life');
+        });
+        el.querySelectorAll('.ls-chip').forEach(b=>{
+          const bf = b.dataset.faction;
+          if(bf==='__all'){ b.classList.remove('bg-amber-100','border-amber-300'); b.classList.add('bg-white','border-gray-300'); }
+          else { b.classList.toggle('bg-amber-100', bf===fid); b.classList.toggle('border-amber-300', bf===fid); b.classList.toggle('bg-white', bf!==fid); b.classList.toggle('border-gray-300', bf!==fid); }
+        });
+        renderLife();
+      });
+    }
+
     function renderLife(){
       const keyword = (document.getElementById('ls-search')?.value || '').trim();
+      const onlyCore = document.getElementById('ls-core')?.checked;
       let visible = rows.filter(r=> currentFactions.has(r.faction));
+      if(onlyCore) visible = visible.filter(r=> r.tier !== 'longtail');
       if(keyword){
         visible = visible.filter(r=> r.name.includes(keyword) || (r.style||'').includes(keyword));
       }
@@ -5646,8 +5732,10 @@
           splitLine:{ show:true, interval:0, lineStyle:{ color:'#f1f5f9' } }
         },
         dataZoom:[
-          { type:'inside', yAxisIndex:0 },
-          { type:'slider', yAxisIndex:0, height:18, bottom:6, start:0, end: Math.min(100, 100*ALLOWED/Math.max(visible.length,ALLOWED)) }
+          // 用 startValue/endValue（数据索引）而非百分比：category 轴 + inverse 下百分比易失效，
+          // 且 filterMode:'none' 防止 dataZoom 过滤掉 bar 导致色带缺失
+          { type:'inside', yAxisIndex:0, filterMode:'none', startValue:0, endValue: Math.min(DEFAULT_SHOW, visible.length)-1 },
+          { type:'slider', yAxisIndex:0, filterMode:'none', height:18, bottom:6, startValue:0, endValue: Math.min(DEFAULT_SHOW, visible.length)-1 }
         ],
         series:[{
           type:'bar', stack:'total',
@@ -5717,12 +5805,19 @@
     });
     document.getElementById('ls-sort')?.addEventListener('change', e=>{ currentSort = e.target.value; if(currentView==='life') renderLife(); });
     document.getElementById('ls-search')?.addEventListener('input', ()=>{ if(currentView==='life') renderLife(); });
+    document.getElementById('ls-core')?.addEventListener('change', ()=>{ if(currentView==='life') renderLife(); });
     el.querySelectorAll('.ls-vt').forEach(btn=>{
       btn.addEventListener('click', ()=>{
         currentView = btn.dataset.v;
-        const lifeDiv = document.getElementById('lifespan-life'), heatDiv = document.getElementById('lifespan-heat');
-        if(currentView==='life'){ lifeDiv.style.display=''; heatDiv.style.display='none'; renderLife(); }
-        else { lifeDiv.style.display='none'; heatDiv.style.display=''; renderHeat(); }
+        const lifeDiv = document.getElementById('lifespan-life'),
+              heatDiv = document.getElementById('lifespan-heat'),
+              fDiv = document.getElementById('lifespan-fheat');
+        lifeDiv.style.display = (currentView==='life') ? '' : 'none';
+        heatDiv.style.display = (currentView==='heat') ? '' : 'none';
+        fDiv.style.display = (currentView==='fheat') ? '' : 'none';
+        if(currentView==='life') renderLife();
+        else if(currentView==='heat') renderHeat();
+        else renderFactionHeat();
         el.querySelectorAll('.ls-vt').forEach(b=>{
           b.classList.toggle('bg-amber-100', b.dataset.v===currentView);
           b.classList.toggle('border-amber-300', b.dataset.v===currentView);
@@ -5733,7 +5828,7 @@
     });
 
     // ===== 初始渲染 =====
-    setTimeout(()=> renderLife(), 120);
+    setTimeout(()=> renderFactionHeat(), 120);
   }
 
   /* ======== B8 三国官职演变图 Officer Rank Evolution Sankey ======== */
