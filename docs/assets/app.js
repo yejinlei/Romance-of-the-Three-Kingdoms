@@ -1016,7 +1016,7 @@
           </div>
 
           <div class="reader-content">
-            <h2>第${chapterNum}回 ${chapterText.title}</h2>
+            <h2 id="reader-chap-h">第${chapterNum}回 ${chapterText.title}</h2>
             <p class="text-center text-sm text-[#8b6914] mb-1">当前视图：${viewLabel} · ${viewDesc}</p>
             <p class="text-center text-xs text-[#8b0000] mb-4" id="source-layer">来源层级：${sourceLayer}</p>
             ${chapterText.preComment ? `
@@ -1065,7 +1065,21 @@
       const picked = unitNs.map(n => units.find(u => u.n === n)).filter(Boolean);
       if(!picked.length){
         bodyEl.innerHTML = `<div class="text-sm text-[#a33]">该版本无对应单元正文（第 ${unitNs.join('、')} 单元未找到，可能为残本缺卷）。</div>`;
+        // 兜底：缺则时顶部 h2 也按版本单元口径提示，避免残留毛本回标题误导
+        const h = document.getElementById('reader-chap-h');
+        if(h){
+          const uk = meta && meta.unitKind ? meta.unitKind : '单元';
+          h.innerHTML = `第${unitNs[0]} ${uk}（残本缺卷 · 无对应正文）`;
+        }
         return;
+      }
+      // 已有对应正文：若顶部 h2 仍是毛本回标题，改为版本单元口径（与正文层一致）
+      {
+        const h = document.getElementById('reader-chap-h');
+        if(h && meta && meta.unitKind && meta.unitKind !== '回'){
+          const head = picked.map(ze => `${ze.volume ? ze.volume + ' · ' : ''}${ze.title}`).join(' / ');
+          h.innerHTML = `第${unitNs.join('、')} ${meta.unitKind} ${head}`;
+        }
       }
       const parts = picked.map(ze => {
         const raw = (ze.paras || []).map(p => `<p>${esc(mode === 'simplified' ? simpleT2S(p) : p)}</p>`).join('');
