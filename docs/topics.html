@@ -20,7 +20,7 @@
 <script src="./data/stats.js?v=20261127d"></script>
 <script src="./data/comm-inline.js?v=20261127d"></script>
 <script src="./assets/t2s.js?v=20261128"></script>
-<script src="./assets/app.js?v=20261129c"></script>
+<script src="./assets/app.js?v=20261129d"></script>
 </head>
 <body>
 
@@ -58,6 +58,7 @@
     <div class="subtab" onclick="SANGUO_APP.showView('heros'); switchSub('heros')">英雄谱</div>
     <div class="subtab" onclick="SANGUO_APP.showView('adaptations'); switchSub('adaptations')">演义外</div>
     <div class="subtab" onclick="SANGUO_APP.showView('topic-geomap'); switchSub('topic-geomap')">地理行军图</div>
+    <div class="subtab" onclick="SANGUO_APP.showView('topic-battlemap'); switchSub('topic-battlemap')">战役地理图</div>
     <div class="subtab" onclick="SANGUO_APP.showView('topic-relnet'); switchSub('topic-relnet')">人物关系网络</div>
     <div class="subtab" onclick="SANGUO_APP.showView('topic-poemtime'); switchSub('topic-poemtime')">诗词编年史</div>
     <div class="subtab" onclick="SANGUO_APP.showView('topic-stratheat'); switchSub('topic-stratheat')">计谋图谱</div>
@@ -84,9 +85,9 @@
     'topic-bodydensity':4, 'topic-narrative':5, 'topic-compare':6, 'topic-drift':7,
     'topic-doctrines':8, 'topic-battles':9, 'topic-prophecies':10, 'topic-factions':11,
     'topic-imagery':12, 'topic-techniques':13, 'heros':14, 'adaptations':15,
-    'topic-geomap':16, 'topic-relnet':17, 'topic-poemtime':18, 'topic-stratheat':19, 'topic-prophecytimeline':20,
-    'topic-factfiction':21, 'topic-lifespan':22, 'topic-officerank':23,
-    'topic-couplet':24, 'topic-fingerprint':25, 'topic-criticnet':26, 'topic-pacespeed':27
+    'topic-geomap':16, 'topic-battlemap':17, 'topic-relnet':18, 'topic-poemtime':19, 'topic-stratheat':20, 'topic-prophecytimeline':21,
+    'topic-factfiction':22, 'topic-lifespan':23, 'topic-officerank':24,
+    'topic-couplet':25, 'topic-fingerprint':26, 'topic-criticnet':27, 'topic-pacespeed':28
   };
   function switchSub(name){
     document.querySelectorAll('#subtabs .subtab').forEach((el,i)=>{ el.classList.toggle('active', _subMap[name]===i); });

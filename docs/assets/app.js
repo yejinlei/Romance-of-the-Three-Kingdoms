@@ -289,6 +289,7 @@
       case 'topic-bodydensity': renderTopicBodyDensity(content); break;
       case 'topic-narrative':   renderTopicNarrativeDensity(content); break;
       case 'topic-geomap':      renderTopicGeomap(content); break;
+      case 'topic-battlemap':   renderTopicBattleMap(content); break;
       case 'topic-relnet':      renderTopicRelNet(content); break;
       case 'topic-poemtime':    renderTopicPoemTime(content); break;
       case 'topic-stratheat':   renderTopicStratHeat(content); break;
@@ -5491,6 +5492,193 @@
   }
 
   /* ======== B7 人物登场退场生死谱 Life Span Spectrum ======== */
+  /* ======== 战役地理图 · 主要战役示意定位（坐标为近似示意，非精确地理坐标） ======== */
+  function renderTopicBattleMap(el){
+    const battles = (data.battles || []).slice();
+    const placeById = new Map((data.places || []).map(p=>[p.id, p]));
+    const personById = new Map((data.persons || []).map(p=>[p.id, p]));
+
+    // 势力配色：按人物势力前缀归类
+    function facColor(f){
+      const s = String(f||'');
+      if(s.includes('蜀')) return '#2f6b4f';
+      if(s.includes('魏')||s.includes('曹操')) return '#8c2f2f';
+      if(s.includes('吴')) return '#2f4f7a';
+      if(s.includes('晋')) return '#3a3a5a';
+      if(s.includes('袁绍')) return '#6b5a2f';
+      if(s.includes('袁术')) return '#7a5a3a';
+      if(s.includes('董')) return '#5b4636';
+      if(s.includes('吕布')) return '#4a4a4a';
+      if(s.includes('刘表')||s.includes('刘度')) return '#3f5a3f';
+      if(s.includes('刘璋')) return '#5a4a6b';
+      if(s.includes('黄巾')) return '#8a7a1f';
+      if(s.includes('南蛮')) return '#7a5a2a';
+      if(s.includes('李傕')) return '#5b4636';
+      return '#6b7280';
+    }
+    // 势力总兵力（来自专题势力档案，仅作参考，非该役实兵）
+    const FAC_ARMY = { shu:'約十萬', wei:'約四十萬', wu:'約二十三萬', jin:'約五十萬', yuan:'約三十萬', yuan2:'約八萬', dong:'約十五萬', lv:'約五萬', liu:'約十萬', zhang:'約八萬', liang:'約六萬', huang:'數十萬' };
+    function facArmy(f){
+      const s = String(f||'');
+      if(s.includes('蜀')) return { key:'shu', name:'蜀漢' };
+      if(s.includes('魏')||s.includes('曹操')) return { key:'wei', name:'曹魏' };
+      if(s.includes('吴')) return { key:'wu', name:'東吳' };
+      if(s.includes('晋')) return { key:'jin', name:'司馬晉' };
+      if(s.includes('袁绍')) return { key:'yuan', name:'袁紹集團' };
+      if(s.includes('袁术')) return { key:'yuan2', name:'袁術集團' };
+      if(s.includes('董')) return { key:'dong', name:'董卓集團' };
+      if(s.includes('吕布')) return { key:'lv', name:'呂布集團' };
+      if(s.includes('刘表')||s.includes('刘度')) return { key:'liu', name:'荊州劉表' };
+      if(s.includes('刘璋')) return { key:'zhang', name:'益州劉璋' };
+      if(s.includes('南蛮')||s.includes('马腾')||s.includes('韩遂')||s.includes('西凉')) return { key:'liang', name:'西涼/南蠻' };
+      if(s.includes('黄巾')) return { key:'huang', name:'黃巾軍' };
+      return null;
+    }
+    // 经纬 → SVG 示意坐标（lng 100-122 → x 0-100；lat 22-42 → y 0-80）
+    const LNG0=100, LNG1=122, LAT0=22, LAT1=42;
+    function proj(coord){
+      if(!coord) return null;
+      const x = (coord[0]-LNG0)/(LNG1-LNG0)*100;
+      const y = (LAT1-coord[1])/(LAT1-LAT0)*80;
+      if(!isFinite(x)||!isFinite(y)) return null;
+      return [x, y];
+    }
+    // 战役主地点（取首个可投影地点）
+    function battlePoint(b){
+      for(const id of (b.placeIds||[])){
+        const p = placeById.get(id);
+        const xy = p ? proj(p.coord) : null;
+        if(xy) return { xy, place:p };
+      }
+      return null;
+    }
+    // 战役 → 回目（与 events 名称匹配，供跳转阅读）
+    const evs = (TOP.events||[]);
+    function battleChapter(b){
+      const norm = s=>String(s||'').replace(/（[^）]*）|\([^)]*\)/g,'').replace(/之戰|之战|之戰|战役|戰役/g,'');
+      const n = norm(b.name);
+      const hit = evs.find(e=>{
+        const en = norm(e.name);
+        return en === n || en.includes(n) || n.includes(en);
+      });
+      return hit ? hit.chapter : null;
+    }
+
+    // 收集已投影战役
+    const items = battles.map(b=>{
+      const bp = battlePoint(b);
+      return { b, bp, chapter: battleChapter(b) };
+    }).filter(x=>x.bp);
+
+    const colors = {};
+    items.forEach(x=>{
+      const ps = (x.b.keyPersonIds||[]).map(id=>personById.get(id)).filter(Boolean);
+      const f = ps.length ? ps[0].faction : '';
+      x.faction = f;
+      x.color = facColor(f);
+      x.persons = ps;
+    });
+
+    function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+    // ---- SVG ----
+    let svg = `<svg id="bm-svg" viewBox="0 0 100 80" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="background:#f7f6f1;border-radius:8px">`;
+    // 网格
+    for(let gx=10;gx<100;gx+=10) svg+=`<line x1="${gx}" y1="0" x2="${gx}" y2="80" stroke="#e8e4da" stroke-width="0.2"/>`;
+    for(let gy=10;gy<80;gy+=10) svg+=`<line x1="0" y1="${gy}" x2="100" y2="${gy}" stroke="#e8e4da" stroke-width="0.2"/>`;
+    // 大河示意（黄河北、长江南）——明确标为示意
+    svg+=`<path d="M12,26 Q30,22 42,30 T70,34 T92,30" fill="none" stroke="#c9b896" stroke-width="0.7" stroke-dasharray="2 1.5" opacity="0.8"/>`;
+    svg+=`<text x="82" y="28.5" font-size="2" fill="#a08a63">黃河（示意）</text>`;
+    svg+=`<path d="M14,60 Q32,56 48,60 T72,62 T94,58" fill="none" stroke="#9db8d0" stroke-width="0.7" stroke-dasharray="2 1.5" opacity="0.9"/>`;
+    svg+=`<text x="82" y="57.5" font-size="2" fill="#7296b5">長江（示意）</text>`;
+    // 区域文字
+    const REGIONS = [['河北',60,18],['關中',34,30],['中原',58,40],['淮南',70,47],['荊州',52,56],['江東',78,57],['益州',26,56],['南中',30,72]];
+    REGIONS.forEach(([t,x,y])=>{ svg+=`<text x="${x}" y="${y}" font-size="2.4" fill="#c2b79f" text-anchor="middle">${t}</text>`; });
+    // 战役标记
+    items.forEach((it,i)=>{
+      const [x,y]=it.bp.xy;
+      svg+=`<g class="bm-marker" data-i="${i}" style="cursor:pointer">
+        <circle cx="${x}" cy="${y}" r="1.9" fill="${it.color}" fill-opacity="0.9" stroke="#fff" stroke-width="0.35"/>
+        <text x="${x}" y="${y-2.7}" font-size="1.9" fill="#3a2410" text-anchor="middle">${esc(it.b.name.replace(/（[^）]*）|\([^)]*\)/g,''))}</text>
+        <title>${esc(it.b.name)} · ${esc(it.b.year)}年 · ${esc(it.bp.place.name)}</title>
+      </g>`;
+    });
+    svg += '</svg>';
+
+    el.innerHTML = `
+    <div class="max-w-6xl mx-auto">
+      <h3 class="sub-h mb-2">戰役地理圖 · 主要戰役示意定位</h3>
+      <div class="rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs px-3 py-2 mb-3 leading-relaxed">
+        <b>示意地圖說明：</b>本圖僅呈現主要戰役在大致方位上的空間關係。標點依今地經緯近似換算，<b>為演出性示意位置，非精確地理坐標</b>，亦非真實行軍路線；河流與區域界線同為示意。
+      </div>
+      <div class="flex flex-wrap gap-2 mb-3 text-xs">
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 rounded-full"><span class="w-2 h-2 rounded-full" style="background:#2f6b4f"></span>蜀</span>
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 rounded-full"><span class="w-2 h-2 rounded-full" style="background:#8c2f2f"></span>魏</span>
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 rounded-full"><span class="w-2 h-2 rounded-full" style="background:#2f4f7a"></span>吳</span>
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 rounded-full"><span class="w-2 h-2 rounded-full" style="background:#5b4636"></span>董/袁/呂等群雄</span>
+        <span class="text-gray-500 ml-auto">共 ${items.length} 場 · 點擊標記查看詳情</span>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        <div class="lg:col-span-3 ancient-border rounded-lg p-2" style="aspect-ratio:5/4">${svg}</div>
+        <div class="lg:col-span-2">
+          <div id="bm-detail" class="ancient-border rounded-lg p-4 text-sm min-h-[220px]">
+            <p class="text-gray-500">點擊地圖上的戰役標記，查看戰果、參戰人物與勢力兵力參考。</p>
+          </div>
+        </div>
+      </div>
+      <div class="mt-4">
+        <h4 class="text-sm font-bold mb-2">全部戰役（按年份）</h4>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5 max-h-[300px] overflow-y-auto pr-1">
+          ${items.slice().sort((a,b)=>(a.b.year||0)-(b.b.year||0)).map(it=>{
+            const i = items.indexOf(it);
+            return `<button class="bm-row text-left flex items-center gap-2 text-sm hover:bg-gray-50 rounded px-2 py-1 border border-gray-100" data-i="${i}">
+              <span class="text-xs font-mono bg-gray-100 px-1.5 py-0.5 rounded w-10 text-center">${esc(it.b.year)}</span>
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${it.color}"></span>
+              <span class="font-medium">${esc(it.b.name)}</span>
+              <span class="text-xs text-gray-400 ml-auto">${esc(it.bp.place.name)}</span>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>`;
+
+    const detail = el.querySelector('#bm-detail');
+    function showDetail(i){
+      const it = items[i]; if(!it) return;
+      const b = it.b;
+      const placeNames = (b.placeIds||[]).map(id=>placeById.get(id)).filter(Boolean);
+      const modern = placeNames.map(p=>p.modernLocation).filter(Boolean).join(' / ');
+      // 势力兵力参考（去重）
+      const armSeen = new Set(); const armList = [];
+      it.persons.forEach(p=>{ const a = facArmy(p.faction); if(a && !armSeen.has(a.key)){ armSeen.add(a.key); armList.push({...a, army:FAC_ARMY[a.key]}); } });
+      const personChips = it.persons.map(p=>`<span class="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 rounded-full text-xs"><span class="w-2 h-2 rounded-full" style="background:${facColor(p.faction)}"></span>${esc(p.name)}</span>`).join('');
+      detail.innerHTML = `
+        <div class="flex items-baseline gap-2 flex-wrap mb-1">
+          <span class="text-lg font-bold text-[#8b0000]">${esc(b.name)}</span>
+          <span class="text-xs text-[#8b6914]">${esc(b.year)}年</span>
+        </div>
+        <p class="text-xs text-gray-600 mb-2">地點：${esc(placeNames.map(p=>p.name).join('、')||'—')}${modern?`（今 ${esc(modern)}）`:''}</p>
+        <p class="text-sm mb-2"><span class="font-bold">戰果：</span>${esc(b.result||'—')}</p>
+        <div class="mb-2">
+          <div class="text-xs font-bold text-gray-500 mb-1">參戰人物</div>
+          <div class="flex flex-wrap gap-1">${personChips||'<span class="text-xs text-gray-400">—</span>'}</div>
+        </div>
+        <div class="mb-2">
+          <div class="text-xs font-bold text-gray-500 mb-1">兵力參考</div>
+          ${armList.length? armList.map(a=>`<div class="text-xs text-gray-700">· ${esc(a.name)}：<b>${esc(a.army)}</b></div>`).join('') : '<div class="text-xs text-gray-400">—</div>'}
+          <div class="text-[11px] text-amber-700 mt-1">※ 此為該勢力總兵力規模，非本役實際出兵數。</div>
+        </div>
+        ${it.chapter?`<a href="read.html?edition=mao&unit=${it.chapter}" target="_blank" class="inline-block mt-1 text-xs px-3 py-1 rounded bg-[#8b0000] text-white hover:bg-[#6d0000]">閱讀第 ${it.chapter} 回</a>`:''}
+      `;
+    }
+    el.querySelectorAll('.bm-marker').forEach(g=>{
+      g.addEventListener('click', ()=> showDetail(+g.dataset.i));
+    });
+    el.querySelectorAll('.bm-row').forEach(btn=>{
+      btn.addEventListener('click', ()=> showDetail(+btn.dataset.i));
+    });
+  }
+
   function renderTopicLifespan(el){
     const SD = data;
     const TOPICS = (typeof SANGUO_TOPICS !== 'undefined') ? SANGUO_TOPICS : {};
