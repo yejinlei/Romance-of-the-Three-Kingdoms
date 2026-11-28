@@ -703,8 +703,20 @@
     const ed = qs.get('edition');
     if(ed) readerState.edition = ed;
     let u = parseInt(qs.get('unit') != null ? qs.get('unit') : (qs.get('chapter') != null ? qs.get('chapter') : qs.get('c')), 10);
+    const isUnitParam = qs.get('unit') != null;   // 仅 ?unit= 是「单元号」语义；旧 ?chapter=/?c= 是毛本回号
     if(!isNaN(u)){
-      currentChapter = Math.max(1, Math.min(120, u));
+      const VONT = (typeof VERSION_ONTOLOGY !== 'undefined' && VERSION_ONTOLOGY) ? VERSION_ONTOLOGY : null;
+      const meta = (VONT && VONT.editions) ? VONT.editions[ed] : null;
+      // 单元制版本（则/卷/篇）：?unit=N 是「单元号」而非毛本回号——
+      // 点侧栏条目与手输 URL 同口径。若按回号处理会被 chapterFromUnit 比例反算
+      // （如叶逢春 240 则版本里 unit=49 被当第49回→反算成第25回），落点错位。
+      if(isUnitParam && meta && meta.unitKind && meta.unitKind !== '回'){
+        const total = meta.unitCount || 120;
+        clickedUnitN = Math.max(1, Math.min(total, u));
+        currentChapter = Math.max(1, Math.min(120, Math.round(u * 120 / total)));
+      } else {
+        currentChapter = Math.max(1, Math.min(120, u));
+      }
     } else {
       const u2 = qs.get('unit2');
       if(u2){
