@@ -1917,11 +1917,11 @@ window.SANGUO_PERSONS_EXT = {
    "death": null,
    "deathSrc": null,
    "debutCh": 7,
-   "exitCh": 106,
-   "mentionCount": 18,
+   "exitCh": 7,
+   "mentionCount": 4,
    "tier": "longtail",
-   "kind": "other",
-   "disambig": null
+   "kind": "general",
+   "disambig": "黄祖部将，江夏人，第7回与襄阳陈生同随黄祖出战，被韩当斩杀"
   },
   {
    "id": "x113",
@@ -2194,6 +2194,23 @@ window.SANGUO_PERSONS_EXT = {
    "tier": "longtail",
    "kind": "other",
    "disambig": null
+  },
+  {
+   "id": "x129",
+   "name": "张虎",
+   "nameTrad": "張虎",
+   "style": null,
+   "alias": [],
+   "faction": "f-wei",
+   "birth": null,
+   "death": null,
+   "deathSrc": null,
+   "debutCh": 98,
+   "exitCh": 106,
+   "mentionCount": 14,
+   "tier": "longtail",
+   "kind": "general",
+   "disambig": "张辽之子，魏将，第98回起随司马懿北伐，官至先锋，第106回从征公孙渊"
   }
  ],
  "linked": [
